@@ -46,8 +46,8 @@ backup.
 | `SLD-Network-Administration-Guide-1.0.0.pdf` | 67-page administration guide with TOC, bookmarks, thumbnails and searchable text |
 | `SHA256SUMS` | SHA256 checksums for all release assets |
 
-The administration guide is also available in the repository:
-[dist/SLD-Network-Administration-Guide-1.0.0.pdf](SLD-Network-Administration-Guide-1.0.0.pdf).
+The administration guide is also available as a release asset:
+[SLD-Network-Administration-Guide-1.0.0.pdf](https://github.com/withcoresystem/SLD-Network/releases/download/v1.0.0/SLD-Network-Administration-Guide-1.0.0.pdf).
 
 ## Installation
 
@@ -128,10 +128,10 @@ For future 1.0.x upgrades:
 
 ## Documentation
 
-- [Administration guide PDF](SLD-Network-Administration-Guide-1.0.0.pdf)
-- [Repository README](../README.md)
-- [Security policy](../SECURITY.md)
-- [Third-party notices](../THIRD_PARTY_NOTICES.md)
+- [Administration guide PDF](https://github.com/withcoresystem/SLD-Network/releases/download/v1.0.0/SLD-Network-Administration-Guide-1.0.0.pdf)
+- [Repository README](https://github.com/withcoresystem/SLD-Network/blob/v1.0.0/README.md)
+- [Security policy](https://github.com/withcoresystem/SLD-Network/blob/v1.0.0/SECURITY.md)
+- [Third-party notices](https://github.com/withcoresystem/SLD-Network/blob/v1.0.0/THIRD_PARTY_NOTICES.md)
 
 ## Desktop edition
 
