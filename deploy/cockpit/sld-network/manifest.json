@@ -1,0 +1,16 @@
+{
+  "version": 0,
+  "requires": {
+    "cockpit": "300"
+  },
+  "tools": {
+    "index": {
+      "label": "SLD-Network Ops",
+      "keywords": [
+        {
+          "matches": ["sld", "network", "ops", "selinux", "avc", "backup", "service"]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+policy_module(sld_network_test, 0.1.0)
+
+# Evaluation-only permissive domain. It is invoked explicitly with runcon to
+# collect outbound AVC requirements without changing the production service
+# domain.
+type sld_network_test_t;
+domain_type(sld_network_test_t)
+role system_r types sld_network_test_t;
+permissive sld_network_test_t;

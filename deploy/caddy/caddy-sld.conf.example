@@ -1,0 +1,5 @@
+# Optional example drop-in for Caddy.
+# Install to /etc/systemd/system/caddy.service.d/sld-network.conf.
+# The install script writes this file automatically.
+[Service]
+Environment=SLD_SITE_ADDRESS=https://sld-network.example

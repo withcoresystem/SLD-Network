@@ -1,0 +1,11 @@
+{
+  "checks": [
+    { "id": "postgres", "group": "Database", "label": "PostgreSQL", "type": "tcp", "host": "127.0.0.1", "port": 5432 },
+    { "id": "mariadb", "group": "Database", "label": "MariaDB / MySQL", "type": "tcp", "host": "127.0.0.1", "port": 3306 },
+    { "id": "mssql", "group": "Database", "label": "SQL Server", "type": "tcp", "host": "127.0.0.1", "port": 1433 },
+    { "id": "smtp", "group": "Notification", "label": "SMTP submission", "type": "tcp", "host": "127.0.0.1", "port": 587 },
+    { "id": "https", "group": "Notification", "label": "HTTPS outbound", "type": "https", "url": "https://127.0.0.1/" },
+    { "id": "smb", "group": "Backup", "label": "SMB", "type": "tcp", "host": "127.0.0.1", "port": 445 },
+    { "id": "nfs", "group": "Backup", "label": "NFS", "type": "tcp", "host": "127.0.0.1", "port": 2049 }
+  ]
+}

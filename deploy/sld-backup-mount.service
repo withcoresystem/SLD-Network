@@ -1,0 +1,8 @@
+[Unit]
+Description=SLD-Network backup repository mount helper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/sld-network/sld-backup-mount

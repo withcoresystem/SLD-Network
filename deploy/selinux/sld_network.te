@@ -1,0 +1,107 @@
+policy_module(sld_network, 0.2.0)
+
+########################################
+#
+# SLD-Network confined domain (evaluation / hardening)
+#
+type sld_network_t;
+type sld_network_exec_t;
+init_daemon_domain(sld_network_t, sld_network_exec_t)
+role system_r types sld_network_t;
+
+# Production policy is enforcing. Use sld_network_eval_enforce.te for a
+# permissive/runcon evaluation before enabling this module on a live service.
+
+type sld_network_var_lib_t;
+files_type(sld_network_var_lib_t)
+
+type sld_network_var_log_t;
+logging_log_file(sld_network_var_log_t)
+
+type sld_network_port_t;
+corenet_port(sld_network_port_t)
+
+# Custom type for non-standard external service ports (DB/SFTP/backup tests).
+type sld_network_external_port_t;
+corenet_port(sld_network_external_port_t)
+
+# systemd must be able to execute the entry point and enter the domain.
+allow init_t sld_network_exec_t:file *;
+allow init_t sld_network_t:process *;
+allow init_t sld_network_t:fd use;
+
+########################################
+#
+# Basic application and system access
+#
+corecmd_exec_bin(sld_network_t)
+allow sld_network_t bin_t:file { entrypoint execute execute_no_trans getattr open read map };
+files_read_etc_files(sld_network_t)
+files_read_usr_files(sld_network_t)
+miscfiles_read_localization(sld_network_t)
+sysnet_read_config(sld_network_t)
+kernel_read_system_state(sld_network_t)
+kernel_read_network_state(sld_network_t)
+kernel_read_net_sysctls(sld_network_t)
+kernel_read_kernel_sysctls(sld_network_t)
+kernel_read_fs_sysctls(sld_network_t)
+dev_read_urand(sld_network_t)
+dev_read_sysfs(sld_network_t)
+fs_read_cgroup_files(sld_network_t)
+
+########################################
+#
+# Data and log paths
+#
+files_search_var_lib(sld_network_t)
+files_read_var_lib_files(sld_network_t)
+files_manage_var_lib_files(sld_network_t)
+files_manage_var_lib_dirs(sld_network_t)
+allow sld_network_t var_lib_t:dir { search getattr open read };
+allow sld_network_t sld_network_var_lib_t:dir { search getattr open read };
+allow sld_network_t var_lib_t:file { getattr open read map };
+allow sld_network_t sld_network_var_lib_t:file { getattr open read map };
+allow sld_network_t var_log_t:dir { search getattr open read };
+allow sld_network_t sld_network_var_log_t:dir { search getattr open read };
+logging_write_generic_logs(sld_network_t)
+logging_manage_generic_logs(sld_network_t)
+
+manage_dirs_pattern(sld_network_t, sld_network_var_lib_t, sld_network_var_lib_t)
+manage_files_pattern(sld_network_t, sld_network_var_lib_t, sld_network_var_lib_t)
+manage_lnk_files_pattern(sld_network_t, sld_network_var_lib_t, sld_network_var_lib_t)
+files_var_lib_filetrans(sld_network_t, sld_network_var_lib_t, { dir file })
+
+manage_dirs_pattern(sld_network_t, sld_network_var_log_t, sld_network_var_log_t)
+manage_files_pattern(sld_network_t, sld_network_var_log_t, sld_network_var_log_t)
+logging_log_filetrans(sld_network_t, sld_network_var_log_t, { file dir })
+
+########################################
+#
+# Network
+#
+allow sld_network_t self:tcp_socket create_stream_socket_perms;
+allow sld_network_t self:udp_socket create_socket_perms;
+allow sld_network_t self:netlink_route_socket { create_socket_perms nlmsg_read getattr read write };
+corenet_tcp_bind_generic_node(sld_network_t)
+allow sld_network_t sld_network_port_t:tcp_socket name_bind;
+
+# Standard external services.
+corenet_tcp_connect_postgresql_port(sld_network_t)
+corenet_tcp_connect_mysqld_port(sld_network_t)
+corenet_tcp_connect_mssql_port(sld_network_t)
+corenet_tcp_connect_smtp_port(sld_network_t)
+corenet_tcp_connect_http_port(sld_network_t)
+corenet_tcp_connect_ftp_port(sld_network_t)
+corenet_tcp_connect_ssh_port(sld_network_t)
+corenet_tcp_connect_smbd_port(sld_network_t)
+corenet_tcp_connect_nfs_port(sld_network_t)
+
+# DNS and non-standard external ports.
+corenet_tcp_connect_dns_port(sld_network_t)
+corenet_udp_sendrecv_dns_port(sld_network_t)
+allow sld_network_t sld_network_external_port_t:tcp_socket name_connect;
+
+# Map non-standard ports with:
+#   semanage port -a -t sld_network_external_port_t -p tcp <port>
+# Example: 15433, 13307, 2222, 2525, 8443, 2121, 4450, 12049.
+# Standard ports keep their existing SELinux types.

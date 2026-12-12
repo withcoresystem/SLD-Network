@@ -1,0 +1,10 @@
+{
+  "serverUrl": "https://sld.example.local",
+  "token": "paste-agent-token-here",
+  "workDir": "/var/lib/sld-agent",
+  "pollSeconds": 2,
+  "heartbeatSeconds": 15,
+  "insecureSkipVerify": false,
+  "caPem": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n",
+  "sidecarToken": "optional-print-sidecar-token"
+}

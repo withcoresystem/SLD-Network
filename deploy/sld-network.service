@@ -1,0 +1,44 @@
+# Production systemd unit for SLD-Network on RHEL 9/10 or AlmaLinux 9/10.
+#
+# Prerequisites:
+#   install -m 0755 sld-network /usr/local/bin/sld-network
+#   useradd --system --home-dir /var/lib/sld-network --shell /usr/sbin/nologin sld-network
+#   ./deploy/selinux-relabel.sh
+#   restore data with Restic per docs/39-restic-settings-orchestrator.md
+#
+# Production posture:
+#   - Bind to loopback only; Caddy terminates TLS and proxies to 8080.
+#   - Keep SLD_NETWORK_COOKIE_SECURE at its default (true) behind HTTPS.
+#   - Open only 80/443/tcp in firewalld; do not expose 8080 directly.
+#
+# Install:
+#   install -m 0644 deploy/sld-network.service /etc/systemd/system/
+#   systemctl daemon-reload
+#   systemctl enable --now sld-network
+
+[Unit]
+Description=SLD-Network (Simple Label Designer - Network Edition)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sld-network
+Group=sld-network
+Environment=SLD_NETWORK_DATA_DIR=/var/lib/sld-network
+Environment=SLD_NETWORK_ADDR=127.0.0.1:8080
+Environment=SLD_NETWORK_AGENT_CA_FILE=/etc/sld-network/caddy-root.pem
+# SLD_NETWORK_COOKIE_SECURE defaults to true; set explicitly if needed:
+# Environment=SLD_NETWORK_COOKIE_SECURE=1
+ExecStart=/usr/local/bin/sld-network
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/sld-network /var/log/sld-network
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

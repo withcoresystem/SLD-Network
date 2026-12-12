@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SLD-Network Ops</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="../base1/cockpit.js"></script>
+</head>
+<body>
+  <header class="page-head">
+    <div>
+      <h1>SLD-Network Ops</h1>
+      <p id="subtitle">Service health, logs, SELinux and outbound connectivity.</p>
+    </div>
+    <div class="head-actions">
+      <span id="admin-chip" class="chip">checking…</span>
+      <button id="refresh" class="btn" type="button">Refresh</button>
+      <button id="restart" class="btn danger" type="button">Restart SLD-Network</button>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <section id="cards" class="cards">
+    <div class="card"><span class="card-label">SLD-Network</span><strong id="card-service">…</strong><small id="card-service-detail">systemd</small></div>
+    <div class="card"><span class="card-label">Health endpoint</span><strong id="card-health">…</strong><small id="card-health-detail">127.0.0.1:8080</small></div>
+    <div class="card"><span class="card-label">Backup</span><strong id="card-backup">…</strong><small id="card-backup-detail">Restic</small></div>
+    <div class="card"><span class="card-label">SELinux</span><strong id="card-selinux">…</strong><small id="card-selinux-detail">targeted policy</small></div>
+    <div class="card"><span class="card-label">Data directory</span><strong id="card-disk">…</strong><small id="card-disk-detail">/var/lib/sld-network</small></div>
+  </section>
+
+  <div class="two-col">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Services</h2>
+        <button id="refresh-services" class="btn small" type="button">Refresh</button>
+      </div>
+      <div id="services" class="service-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>SELinux</h2>
+        <span id="selinux-mode" class="chip">…</span>
+      </div>
+      <div id="selinux-summary" class="muted">AVC not checked. Click Refresh AVC.</div>
+      <div class="actions">
+        <button id="refresh-avc" class="btn small" type="button">Refresh AVC</button>
+        <button id="explain-avc" class="btn small" type="button">Explain AVC</button>
+        <button id="restorecon" class="btn small danger" type="button">Restore file contexts</button>
+      </div>
+      <pre id="avc-output" class="output">No AVC data loaded. Refresh AVC uses the current user; Explain AVC requires sudo.</pre>
+      <details class="hints">
+        <summary>SELinux fix hints</summary>
+        <p>Prefer labels, ports and booleans over <code>audit2allow</code>. Never disable SELinux for a production fix.</p>
+        <pre class="output"># recent denials
+ausearch -m AVC,USER_AVC -ts recent | audit2why
+
+# standard production paths
+restorecon -RFv /var/lib/sld-network /var/log/sld-network /usr/local/bin/sld-network
+
+# common outbound ports to review for a confined domain
+# 5432 PostgreSQL, 3306 MariaDB/MySQL, 1433 SQL Server
+# 25/465/587 SMTP, 443 HTTPS
+# 21 FTPS, 22 SFTP, 445 SMB, 2049 NFS
+semanage port -a -t sld_network_port_t -p tcp 5432
+semanage port -a -t sld_network_port_t -p tcp 3306
+semanage port -a -t sld_network_port_t -p tcp 1433
+semanage port -a -t sld_network_port_t -p tcp 587
+
+# NFS/SMB booleans: only enable when those mounts are actually used
+getsebool use_nfs_home_dirs use_samba_home_dirs</pre>
+      </details>
+    </section>
+  </div>
+
+  <div class="two-col">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Outbound check</h2>
+        <span class="muted">Run from the SLD-Network host, not from the browser.</span>
+      </div>
+      <form id="probe-form" class="probe-form">
+        <label>Type
+          <select id="probe-type">
+            <option value="tcp">TCP · Database / SMTP</option>
+            <option value="https">HTTPS</option>
+          </select>
+        </label>
+        <label class="probe-host">Host
+          <input id="probe-host" placeholder="db.example.internal" autocomplete="off">
+        </label>
+        <label class="probe-port">Port
+          <input id="probe-port" type="number" min="1" max="65535" value="5432">
+        </label>
+        <label class="probe-url" hidden>URL
+          <input id="probe-url" placeholder="https://erp.example.internal/health" autocomplete="off">
+        </label>
+        <button class="btn primary" type="submit">Run check</button>
+      </form>
+      <pre id="probe-output" class="output">No check run yet.</pre>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>SELinux readiness</h2>
+        <button id="refresh-readiness" class="btn small" type="button">Refresh</button>
+      </div>
+      <pre id="readiness-output" class="output tall">Loading…</pre>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Core service checks</h2>
+      <button id="run-checks" class="btn small primary" type="button">Run all checks</button>
+    </div>
+    <p class="muted">Configured in <code>/etc/sld-network/cockpit-checks.json</code>. TCP and HTTP checks run from this host.</p>
+    <div id="core-checks" class="check-list">Loading checks…</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Recent logs</h2>
+      <button id="refresh-logs" class="btn small" type="button">Refresh logs</button>
+    </div>
+    <pre id="logs-output" class="output tall">Loading…</pre>
+  </section>
+
+  <footer class="page-foot">
+    SLD-Network Cockpit module · reads run with the logged-in user, actions require sudo.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

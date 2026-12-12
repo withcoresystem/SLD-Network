@@ -1,0 +1,9 @@
+policy_module(sld_network_eval, 0.1.0)
+
+# Evaluation-only permissive type with the production name. It is invoked with
+# runcon on a copied data directory; no file context or port mapping is
+# installed, so the normal systemd service stays unconfined.
+type sld_network_t;
+domain_type(sld_network_t)
+role system_r types sld_network_t;
+permissive sld_network_t;

@@ -1,0 +1,17 @@
+# Build tools and local data
+/bin/
+/dist/*
+!/dist/SLD-Network-Administration-Guide-*.pdf
+!/dist/README.md
+!/dist/RELEASE_NOTES.md
+/data/
+/.build/
+/web/node_modules/
+/web/dist/.vite/
+/sld-agent
+/sld-backup-mount
+/escpos-sidecar
+*.db
+*.db-wal
+*.db-shm
+*.log

@@ -1,0 +1,33 @@
+module sld_network_backup 1.1;
+
+# Dedicated SELinux type for Restic repository mounts (NFS/SMB/CIFS/local bind).
+# Mount the backup repository with:
+#
+#   context=system_u:object_r:sld_backup_t:s0
+#
+# This keeps the app domain away from generic cifs_t/nfs_t mounts and gives the
+# backup repository its own label. The policy is additive; it does not change
+# the existing sld_network_var_lib_t data path.
+
+require {
+    attribute file_type;
+    attribute filesystem_type;
+    type sld_network_t;
+    class dir { getattr search open read lock ioctl write add_name remove_name create rmdir rename setattr watch };
+    class file { getattr open read write create lock ioctl map append unlink rename setattr };
+    class lnk_file { getattr read };
+    class filesystem { getattr };
+    class process setpgid;
+}
+
+type sld_backup_t;
+typeattribute sld_backup_t file_type;
+
+allow sld_network_t sld_backup_t:dir { getattr search open read lock ioctl write add_name remove_name create rmdir rename setattr watch };
+allow sld_network_t sld_backup_t:file { getattr open read write create lock ioctl map append unlink rename setattr };
+allow sld_network_t sld_backup_t:lnk_file { getattr read };
+allow sld_network_t filesystem_type:filesystem getattr;
+
+# Restic's rclone backend starts rclone with Setpgid=true. This is only needed
+# when using the rclone repository backend; harmless for NFS/SMB/local paths.
+allow sld_network_t self:process setpgid;

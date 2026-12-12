@@ -1,0 +1,23 @@
+[Unit]
+Description=SLD-Network Print Agent (Simple Label Designer - Network Edition)
+Documentation=https://github.com/withcoresystem/SLD-Network
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sld-agent
+Group=sld-agent
+SupplementaryGroups=lp
+ExecStart=/usr/local/bin/sld-agent -config /etc/sld-agent/config.json
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/sld-agent
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

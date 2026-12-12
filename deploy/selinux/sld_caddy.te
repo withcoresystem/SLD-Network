@@ -1,0 +1,21 @@
+policy_module(sld_caddy, 1.0.0)
+
+########################################
+#
+# Caddy reverse proxy for SLD-Network
+#
+# The @caddy/caddy COPR package does not ship an SELinux subpackage. Its
+# /usr/bin/caddy binary is labelled httpd_exec_t, so systemd starts Caddy in
+# the existing httpd_t domain. The web server needs to connect to the
+# loopback-only sld-network port (8080), which is labelled
+# sld_network_port_t by the sld_network policy module.
+#
+# Keep the explicit allow instead of depending on the
+# httpd_can_network_connect boolean, which may be disabled on hardened hosts.
+require {
+    type httpd_t;
+    type sld_network_port_t;
+    class tcp_socket name_connect;
+}
+
+allow httpd_t sld_network_port_t:tcp_socket name_connect;

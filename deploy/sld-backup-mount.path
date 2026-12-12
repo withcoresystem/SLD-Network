@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for SLD-Network backup repository mount requests
+
+[Path]
+PathChanged=/var/lib/sld-network/backup-mount.request.json
+Unit=sld-backup-mount.service
+
+[Install]
+WantedBy=multi-user.target

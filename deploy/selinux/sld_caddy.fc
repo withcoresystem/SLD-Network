@@ -1,0 +1,1 @@
+/var/log/caddy(/.*)? gen_context(system_u:object_r:httpd_log_t,s0)

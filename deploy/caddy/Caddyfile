@@ -1,0 +1,78 @@
+# SLD-Network Caddy entrypoint.
+#
+# Install:
+#   ./deploy/caddy/install-caddy.sh https://sld-network.example
+#
+# The site address and certificate mode are intentionally simple for an
+# internal/LAN deployment:
+#   - SLD_SITE_ADDRESS controls the hostname/IP Caddy serves.
+#   - tls internal uses Caddy's local CA. Replace this directive with an
+#     organization certificate or ACME when the server has a public DNS name.
+#
+# Caddy is the only public listener. sld-network stays on 127.0.0.1:8080.
+{
+	# Keep the admin API on loopback so `systemctl reload caddy` works.
+	admin localhost:2019
+	# Trust is installed explicitly on agent/browser hosts; the caddy service
+	# user cannot (and should not) write the system trust store.
+	skip_install_trust
+	servers {
+		# Keep the firewall to 443/tcp; HTTP/2 + HTTP/1.1 are enough here.
+		protocols h1 h2
+	}
+}
+
+{$SLD_SITE_ADDRESS:https://sld-network.local} {
+	# Lab/LAN default: Caddy internal CA.
+	tls internal
+
+	# Organization certificate (comment out "tls internal" above, uncomment one):
+	# tls /etc/caddy/certs/sld-fullchain.pem /etc/caddy/certs/sld-privkey.pem
+	#
+	# Public DNS + ACME (comment out "tls internal" above):
+	# tls {
+	#     issuer acme
+	# }
+	#
+	# Cert/key must be readable by the caddy user and have a SELinux context
+	# readable by httpd_t; see docs/40-caddy-reverse-proxy.md.
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	request_body {
+		max_size 64MB
+	}
+
+	reverse_proxy 127.0.0.1:8080 {
+		# Caddy sets X-Forwarded-Proto and X-Forwarded-Host automatically.
+		# Explicitly replace X-Forwarded-For so an incoming spoofed value can
+		# never become the leftmost address used for audit logging.
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	# Access log with bearer tokens, session cookies and CSRF tokens removed.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>X-Csrf-Token delete
+			}
+		}
+	}
+}
