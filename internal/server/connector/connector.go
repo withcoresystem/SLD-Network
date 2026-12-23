@@ -93,7 +93,7 @@ func ValidateQuery(query string) error {
 
 func Test(ctx context.Context, cfg Config) error {
 	switch strings.ToLower(strings.TrimSpace(cfg.Kind)) {
-	case "csv", "json", "xlsx", "excel":
+	case "csv", "json", "xlsx", "excel", "access", "accdb", "mdb":
 		_, err := previewFile(cfg, "", 1)
 		return err
 	case "http", "rest", "restapi":
@@ -127,7 +127,7 @@ func RunPreview(ctx context.Context, cfg Config, query string, limit int) (*Prev
 // :name placeholders; values are bound through the driver, never concatenated.
 func RunPreviewParams(ctx context.Context, cfg Config, query string, limit int, params map[string]string) (*Preview, error) {
 	switch strings.ToLower(strings.TrimSpace(cfg.Kind)) {
-	case "csv", "json", "xlsx", "excel":
+	case "csv", "json", "xlsx", "excel", "access", "accdb", "mdb":
 		if len(params) > 0 {
 			return nil, fmt.Errorf("query parameters are only supported for SQL connectors")
 		}
@@ -569,7 +569,7 @@ func fingerprint(columns []Column) string {
 // Browse lists tables/views and their columns using read-only metadata queries.
 func Browse(ctx context.Context, cfg Config) ([]Table, error) {
 	switch strings.ToLower(strings.TrimSpace(cfg.Kind)) {
-	case "csv", "json", "xlsx", "excel", "http", "rest", "restapi", "sidecar", "pack":
+	case "csv", "json", "xlsx", "excel", "access", "accdb", "mdb", "http", "rest", "restapi", "sidecar", "pack":
 		return nil, fmt.Errorf("schema browsing is only available for database connectors")
 	}
 	db, err := open(cfg)

@@ -85,10 +85,12 @@ func normalizeConnectorInput(in ConnectorInput) (ConnectorInput, error) {
 		in.Kind = "sqlserver"
 	case "sqlite", "sqlite3":
 		in.Kind = "sqlite"
-	case "csv", "json", "xlsx", "excel":
-		if in.Kind == "excel" {
+	case "csv", "json", "xlsx", "excel", "xls":
+		if in.Kind == "excel" || in.Kind == "xls" {
 			in.Kind = "xlsx"
 		}
+	case "access", "accdb", "mdb":
+		in.Kind = "access"
 	case "http", "rest", "restapi":
 		in.Kind = "http"
 	case "sidecar", "pack":
@@ -97,7 +99,7 @@ func normalizeConnectorInput(in ConnectorInput) (ConnectorInput, error) {
 		return in, fmt.Errorf("unsupported connector kind")
 	}
 	switch in.Kind {
-	case "sqlite", "csv", "json", "xlsx":
+	case "sqlite", "csv", "json", "xlsx", "access":
 		if in.Path == "" {
 			return in, fmt.Errorf("file path is required")
 		}

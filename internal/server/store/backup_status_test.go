@@ -27,7 +27,7 @@ func TestReadBackupStatusConfiguredAndLastRun(t *testing.T) {
 	}
 	settings.BackupEnabled = true
 	settings.BackupProtocol = "nfs"
-	settings.BackupServer = "192.168.1.10"
+	settings.BackupServer = "192.168.1.60"
 	settings.BackupShare = "/srv/sld-restic"
 	settings.BackupMountPoint = "/mnt/sld-restic"
 	settings.BackupRepoPath = "/mnt/sld-restic/repo"
@@ -97,7 +97,7 @@ func TestReadBackupStatusDisabledStillConfigured(t *testing.T) {
 	settings.BackupProtocol = "smb"
 	settings.BackupServer = "ad.coresystem.int"
 	settings.BackupShare = "srv-data"
-	settings.BackupSMBUsername = "backupuser"
+	settings.BackupSMBUsername = "sldbackup"
 	settings.BackupMountPoint = "/mnt/sld-restic"
 	settings.BackupRepoPath = "/mnt/sld-restic/repo"
 	settings.BackupRepoPassword = "repo-secret"

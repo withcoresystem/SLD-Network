@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -216,23 +218,17 @@ func (s *Server) buildPrintPayload(ctx context.Context, templateID string, versi
 	if err != nil {
 		return nil, err
 	}
-	tpl, err := s.documentToLabel(ctx, raw)
-	if err != nil {
-		return nil, err
-	}
-	return s.renderPrintPayload(ctx, tpl, printer, copies)
+	return s.renderPrintDocument(ctx, raw, nil, 0, printer, copies)
 }
 
-// buildPrintPayloadForJob resolves a batch dataset row, then renders the label.
+// buildPrintPayloadForJob resolves a batch dataset row, then renders the label
+// document (all pages in order).
 func (s *Server) buildPrintPayloadForJob(ctx context.Context, job store.PrintJob, printer store.Printer) ([]byte, error) {
 	raw, _, err := s.loadTemplateContent(ctx, job.TemplateID, job.TemplateVersion, false)
 	if err != nil {
 		return nil, err
 	}
-	tpl, err := s.documentToLabel(ctx, raw)
-	if err != nil {
-		return nil, err
-	}
+	var row map[string]any
 	if job.BatchID != "" {
 		rows, err := s.store.LoadPrintBatchRows(ctx, job.BatchID)
 		if err != nil {
@@ -241,9 +237,49 @@ func (s *Server) buildPrintPayloadForJob(ctx context.Context, job store.PrintJob
 		if job.RowIndex < 0 || job.RowIndex >= len(rows) {
 			return nil, fmt.Errorf("batch row %d is out of range", job.RowIndex)
 		}
-		tpl = label.ResolveDataAt(tpl, rows[job.RowIndex], label.ResolveOptions{Index: job.RowIndex})
+		row = rows[job.RowIndex]
 	}
-	return s.renderPrintPayload(ctx, tpl, printer, job.Copies)
+	return s.renderPrintDocument(ctx, raw, row, job.RowIndex, printer, job.Copies)
+}
+
+// renderPrintDocument renders every page of a v2/v3 template document with the
+// same record data and numbering context. Single-page templates keep the
+// existing printer-level copies handling; multi-page documents repeat the
+// concatenated page stream once per copy so page order stays intact.
+func (s *Server) renderPrintDocument(ctx context.Context, raw json.RawMessage, row map[string]any, index int, printer store.Printer, copies int) ([]byte, error) {
+	pages, err := s.documentPages(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(pages) == 0 {
+		return nil, fmt.Errorf("template has no pages")
+	}
+	if printer.Protocol == "sidecar" && len(pages) > 1 {
+		return nil, fmt.Errorf("sidecar printers support single-page templates only")
+	}
+	renderOne := func(page label.ResolvedPage, pageCopies int) ([]byte, error) {
+		data := resolveValidationCode(page.Template, row, index)
+		tpl := label.ResolveDataAt(page.Template, data, label.ResolveOptions{Index: index})
+		return s.renderPrintPayload(ctx, tpl, printer, pageCopies)
+	}
+	if len(pages) == 1 {
+		return renderOne(pages[0], copies)
+	}
+	if copies < 1 || copies > 99 {
+		return nil, errors.New("copies must be between 1 and 99")
+	}
+	var stream bytes.Buffer
+	for _, page := range pages {
+		payload, err := renderOne(page, 1)
+		if err != nil {
+			return nil, err
+		}
+		stream.Write(payload)
+	}
+	if copies == 1 {
+		return stream.Bytes(), nil
+	}
+	return bytes.Repeat(stream.Bytes(), copies), nil
 }
 
 func (s *Server) renderPrintPayload(ctx context.Context, tpl *label.Template, printer store.Printer, copies int) ([]byte, error) {

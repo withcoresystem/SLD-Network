@@ -89,7 +89,7 @@
       return [name, parseService(out)];
     }));
 
-    // development installs may run the binary manually without a unit.
+    // .160-style development installs may run the binary manually without a unit.
     let sld = results[0][1];
     state.hasUnit = sld.LoadState && sld.LoadState !== "not-found";
     if (!state.hasUnit) {
@@ -151,7 +151,7 @@
 
     const dataDir = "/var/lib/sld-network";
     let out = "";
-    for (const bin of ["/usr/local/bin/sld-network", "sld-network"]) {
+    for (const bin of ["/usr/bin/sld-network", "/usr/local/bin/sld-network", "sld-network"]) {
       out = await read([bin, "status", "--json", "--data-dir", dataDir]);
       if (!out.startsWith("ERROR:")) break;
     }
@@ -403,7 +403,7 @@
     const parts = [];
     parts.push("SELinux: " + (await read(["getenforce"])).trim());
     parts.push("process context:\n" + text(await read(["bash", "-lc", "ps -eo label,args | grep '[s]ld-network' | head -3"]), "not running"));
-    parts.push("file contexts:\n" + text(await read(["bash", "-lc", "ls -Zd /usr/local/bin/sld-network /var/lib/sld-network /var/log/sld-network 2>&1"]), "not found"));
+    parts.push("file contexts:\n" + text(await read(["bash", "-lc", "for p in /usr/bin/sld-network /usr/local/bin/sld-network /var/lib/sld-network /var/log/sld-network; do [ -e \"$p\" ] && ls -Zd \"$p\"; done 2>&1"]), "not found"));
     parts.push("custom ports:\n" + text(await read(["bash", "-lc", "semanage port -l 2>/dev/null | grep -E 'sld_network|8080' | head -20"]), "no custom port type"));
     parts.push("network booleans:\n" + text(await read(["bash", "-lc", "getsebool -a 2>/dev/null | grep -E 'httpd_can_network_connect|nfs_export_all_rw|use_nfs_home_dirs|samba_export_all_rw|use_samba_home_dirs|ftpd_full_access' | head -20"]), "none"));
     $("readiness-output").textContent = parts.join("\n\n");
@@ -452,7 +452,7 @@
     ));
 
     $("restorecon").addEventListener("click", () => adminAction(
-      ["restorecon", "-RFv", "/var/lib/sld-network", "/var/log/sld-network", "/usr/local/bin/sld-network"],
+      ["bash", "-lc", "for p in /usr/bin/sld-network /usr/local/bin/sld-network; do [ -e \"$p\" ] && restorecon -Fv \"$p\"; done; restorecon -RFv /var/lib/sld-network /var/log/sld-network"],
       "Restore standard SELinux file contexts for SLD-Network production paths?"
     ));
 

@@ -43,7 +43,7 @@ func newTestServer(t *testing.T) (*testServer, *store.Store) {
 	if err := st.SeedRBAC(ctx); err != nil {
 		t.Fatal(err)
 	}
-	hash, err := auth.HashPassword("TestPassword123!")
+	hash, err := auth.HashPassword("Admin!234567")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func newTestServer(t *testing.T) (*testServer, *store.Store) {
 	t.Cleanup(hs.Close)
 	jar, _ := cookiejar.New(nil)
 	ts := &testServer{url: hs.URL, client: &http.Client{Jar: jar}, server: app}
-	ts.login(t, "admin", "TestPassword123!")
+	ts.login(t, "admin", "Admin!234567")
 	return ts, st
 }
 

@@ -14,11 +14,11 @@ import (
 // runAdminResetCLI restores or creates an administrator account offline.
 func runAdminResetCLI(args []string) {
 	fs := flag.NewFlagSet("admin-reset", flag.ExitOnError)
-	username := fs.String("username", "admin", "administrator username")
+	username := fs.String("username", "sldadmin", "administrator username")
 	password := fs.String("password", "", "new password (generated when empty)")
 	dataDir := fs.String("data-dir", "", "data directory (defaults to SLD_NETWORK_DATA_DIR or ./data)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: sld-network admin-reset --username admin --password <new-password> [--data-dir <dir>]")
+		fmt.Fprintln(os.Stderr, "Usage: sld-network admin-reset --username sldadmin --password <new-password> [--data-dir <dir>]")
 		fmt.Fprintln(os.Stderr, "")
 		fmt.Fprintln(os.Stderr, "Run while SLD-Network is stopped. Re-enables the account, assigns the admin")
 		fmt.Fprintln(os.Stderr, "role, resets the password and clears existing sessions.")

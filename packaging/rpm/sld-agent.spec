@@ -1,5 +1,5 @@
 Name:           sld-agent
-Version:        1.0.0
+Version:        1.1.0
 Release:        1
 Summary:        SLD-Network Print Agent (Simple Label Designer - Network Edition)
 License:        GPL-3.0-or-later
@@ -68,5 +68,8 @@ restorecon -F /usr/local/bin/sld-agent >/dev/null 2>&1 || true
 %dir %attr(0700,sld-agent,sld-agent) /var/lib/sld-agent
 
 %changelog
+* Wed Dec 23 2026 CORESYSTEM VN <support@coresystem.vn> - 1.1.0-1
+- Release 1.1.0: web designer, schema v3 templates, static file connectors, SBPL/DPL/IPL raster protocols
+
 * Fri Dec 11 2026 CORESYSTEM VN <support@coresystem.vn> - 1.0.0-1
 - Initial SLD Network Print Agent package

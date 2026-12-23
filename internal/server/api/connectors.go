@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -99,14 +100,20 @@ func (s *Server) handleUploadConnectorFile(w http.ResponseWriter, r *http.Reques
 	switch ext {
 	case ".csv":
 		mime = "text/csv"
+	case ".tsv":
+		mime = "text/tab-separated-values"
 	case ".json":
 		mime = "application/json"
 	case ".xlsx":
 		mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	case ".xls":
+		mime = "application/vnd.ms-excel"
+	case ".mdb", ".accdb":
+		mime = "application/x-msaccess"
 	case ".db", ".sqlite", ".sqlite3":
 		mime = "application/x-sqlite3"
 	default:
-		writeError(w, http.StatusBadRequest, "connector.file_type", "Only CSV, JSON, XLSX and SQLite files are supported")
+		writeError(w, http.StatusBadRequest, "connector.file_type", "Only CSV, TSV, JSON, XLSX/XLS, Access (MDB/ACCDB) and SQLite files are supported")
 		return
 	}
 	p := principal(r)
@@ -119,6 +126,24 @@ func (s *Server) handleUploadConnectorFile(w http.ResponseWriter, r *http.Reques
 		AssetID: asset.ID, Name: header.Filename, Path: "asset:" + asset.ID,
 		MIME: mime, Bytes: len(data),
 	})
+}
+
+func (s *Server) handleGetConnectorFile(w http.ResponseWriter, r *http.Request) {
+	asset, err := s.store.GetAsset(r.Context(), r.PathValue("id"))
+	if err != nil || asset.Kind != "connector_file" {
+		writeError(w, http.StatusNotFound, "connector.file_not_found", "Connector source file not found")
+		return
+	}
+	data, err := os.ReadFile(s.store.AssetFilePath(asset))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "connector.file_not_found", "Connector source file not found")
+		return
+	}
+	w.Header().Set("Content-Type", asset.MIME)
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", `inline; filename="connector-source"`)
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handleListConnectors(w http.ResponseWriter, r *http.Request) {
@@ -494,8 +519,8 @@ func previewLimit(value int) int {
 	if value <= 0 {
 		return 100
 	}
-	if value > 500 {
-		return 500
+	if value > 1000 {
+		return 1000
 	}
 	return value
 }

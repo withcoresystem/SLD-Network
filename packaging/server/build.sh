@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-VERSION=${VERSION:-1.0.0}
+VERSION=${VERSION:-1.1.0}
 OUTDIR=${OUTDIR:-"$ROOT/dist"}
 NAME="sld-network-${VERSION}-linux-amd64"
 PDF=${PDF:-"$ROOT/dist/SLD-Network-Administration-Guide-${VERSION}.pdf"}
@@ -20,7 +20,7 @@ if [[ ! -f "$PDF" ]]; then
     echo "WARNING: documentation PDF missing: $PDF" >&2
   else
     echo "ERROR: documentation PDF missing: $PDF" >&2
-    echo "Place the guide PDF in dist/ or set PDF=/path/to/file.pdf" >&2
+    echo "Build it first with: make docs-pdf" >&2
     exit 1
   fi
 fi

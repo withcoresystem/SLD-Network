@@ -23,7 +23,7 @@ func Load() Config {
 		DataDir:       env("SLD_NETWORK_DATA_DIR", "./data"),
 		CookieSecure:  envBool("SLD_NETWORK_COOKIE_SECURE", true),
 		SessionTTL:    8 * time.Hour,
-		AdminUsername: env("SLD_NETWORK_ADMIN_USER", "admin"),
+		AdminUsername: env("SLD_NETWORK_ADMIN_USER", "sldadmin"),
 		AdminPassword: os.Getenv("SLD_NETWORK_ADMIN_PASSWORD"),
 		AgentCAFile:   env("SLD_NETWORK_AGENT_CA_FILE", "/etc/sld-network/caddy-root.pem"),
 	}

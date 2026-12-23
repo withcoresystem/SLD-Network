@@ -17,6 +17,8 @@ type Issue struct {
 	Severity    string `json:"severity"` // warning | error
 	Code        string `json:"code"`
 	Message     string `json:"message"`
+	PageIndex   int    `json:"pageIndex,omitempty"`
+	PageName    string `json:"pageName,omitempty"`
 }
 
 // Template validates one resolved record. index is the zero-based dataset

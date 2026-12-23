@@ -11,7 +11,7 @@
 # branch instead of a separate repository.
 set -euo pipefail
 
-SLD_VERSION=${SLD_VERSION:-1.0.0}
+SLD_VERSION=${SLD_VERSION:-1.1.0}
 REPO=${SLD_REPO:-withcoresystem/SLD-Network}
 RELEASE_BASE=${SLD_RELEASE_BASE_URL:-}
 SERVER_BUNDLE=${SLD_SERVER_BUNDLE:-}
@@ -32,8 +32,8 @@ log()  { printf '\n== %s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 cleanup() {
-  [[ -n "$WORK_DIR" ]] && rm -rf "$WORK_DIR"
-  [[ -n "$BUNDLE_TMP" ]] && rm -f "$BUNDLE_TMP"
+  if [[ -n "$WORK_DIR" ]]; then rm -rf "$WORK_DIR"; fi
+  if [[ -n "$BUNDLE_TMP" ]]; then rm -f "$BUNDLE_TMP"; fi
 }
 trap cleanup EXIT
 
@@ -75,6 +75,9 @@ if [[ -z "$SERVER_BUNDLE_URL" ]]; then
 fi
 
 [[ ${EUID} -eq 0 ]] || die "run as root: sudo ./setup.sh --site-address https://sld.example.local"
+if [[ -e /run/ostree-booted ]]; then
+  die "immutable bootc/ostree host detected; use the bootc image packaging (packaging/bootc) instead of setup.sh"
+fi
 [[ $SLD_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9._-]+)?$ ]] || die "invalid version: ${SLD_VERSION}"
 
 if [[ -z "$SITE_ADDRESS" ]]; then

@@ -1,0 +1,297 @@
+/*
+ * SLD-PWA visual tokens for the Network designer workspace.
+ * The black DesignerShell topbar intentionally stays outside this scope and
+ * keeps Carbon square blue-bordered buttons; the editor workspace, dialogs and
+ * controls use the original PWA styling so the editor stays visually coherent.
+ */
+.designer-pwa {
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #dbe3ec;
+  --panel: #ffffff;
+  --soft: #f8fafc;
+  --bg: #eef2f7;
+  --danger: #b42318;
+  --ok: #047857;
+  --warn: #b45309;
+  --control-h: 30px;
+  --control-h-sm: 26px;
+  --control-font-sm: 11.5px;
+  --control-radius: 6px;
+  --radius: 6px;
+  color: var(--ink);
+  font-family: "Noto Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.designer-pwa button,
+.designer-pwa input,
+.designer-pwa select,
+.designer-pwa textarea { font: inherit; }
+.designer-pwa a { color: var(--brand); text-decoration: none; }
+.designer-pwa a:hover { text-decoration: underline; }
+.designer-pwa hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+.designer-pwa kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  padding: 1px 4px;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #475569;
+}
+.designer-pwa .muted { color: var(--muted); }
+.designer-pwa .small { font-size: 11px; }
+.designer-pwa .grow { flex: 1; min-width: 0; }
+.designer-pwa .stack { display: flex; flex-direction: column; gap: 10px; }
+.designer-pwa .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.designer-pwa .spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.designer-pwa .badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+}
+.designer-pwa .badge.published,
+.designer-pwa .badge.active,
+.designer-pwa .badge.success,
+.designer-pwa .badge.ok { background: #dcfce7; color: #166534; }
+.designer-pwa .badge.draft,
+.designer-pwa .badge.warning { background: #fef3c7; color: #92400e; }
+.designer-pwa .badge.error,
+.designer-pwa .badge.failed { background: #fff1f2; color: var(--danger); }
+.designer-pwa .badge.archived,
+.designer-pwa .badge.disabled { background: #e2e8f0; color: #475569; }
+
+/* Buttons in the editor workspace (topbar stays Carbon outside this scope). */
+.designer-pwa .btn,
+.designer-pwa .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 80ms ease, border-color 80ms ease, color 80ms ease;
+}
+.designer-pwa .btn:hover,
+.designer-pwa .icon-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: var(--ink);
+}
+.designer-pwa .btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.designer-pwa .btn.primary:hover {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color: #fff;
+}
+.designer-pwa .btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #475569;
+}
+.designer-pwa .btn.ghost:hover { background: #f1f5f9; border-color: var(--line); }
+.designer-pwa .btn.danger {
+  background: #fff;
+  border-color: #fecaca;
+  color: var(--danger);
+}
+.designer-pwa .btn.danger:hover { background: #fff1f2; border-color: #fca5a5; color: var(--danger); }
+.designer-pwa .btn:disabled,
+.designer-pwa .icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+.designer-pwa .btn svg,
+.designer-pwa .icon-btn svg { display: block; flex: 0 0 auto; }
+.designer-pwa .icon-btn {
+  width: var(--control-h);
+  min-width: var(--control-h);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #64748b;
+}
+.designer-pwa .icon-btn:hover { background: #f1f5f9; border-color: var(--line); color: var(--ink); }
+
+/* Inputs and selects */
+.designer-pwa .input,
+.designer-pwa .select,
+.designer-pwa .textarea {
+  width: 100%;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius);
+  background-color: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+.designer-pwa .select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath fill='%2364748b' d='M8 11 3 6l1-1 4 4 4-4 1 1z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 12px;
+  padding-right: 24px;
+}
+.designer-pwa .textarea {
+  height: auto;
+  min-height: 68px;
+  padding: 7px 8px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.designer-pwa .input:focus,
+.designer-pwa .select:focus,
+.designer-pwa .textarea:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+.designer-pwa .input::placeholder,
+.designer-pwa .textarea::placeholder { color: #94a3b8; }
+
+.designer-pwa .field { display: grid; gap: 4px; font-size: 11px; font-weight: 600; color: #475569; min-width: 0; }
+.designer-pwa .field > span,
+.designer-pwa .field-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.designer-pwa .field.check { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.designer-pwa .checkbox { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #475569; }
+.designer-pwa .checkbox input,
+.designer-pwa .field.check input { margin: 0; accent-color: var(--brand); }
+
+.designer-pwa .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.designer-pwa .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 11px;
+}
+.designer-pwa .tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.designer-pwa .panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.designer-pwa .panel-pad { padding: 16px; }
+.designer-pwa .empty {
+  padding: 24px;
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--muted);
+  text-align: center;
+}
+.designer-pwa .error-box {
+  padding: 9px 11px;
+  border: 1px solid #fecaca;
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: #fff7f6;
+  color: #912018;
+  font-size: 12px;
+}
+.designer-pwa .ok-box,
+.designer-pwa .notice-box {
+  padding: 9px 11px;
+  border: 1px solid #bbf7d0;
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius);
+  background: #f0fdf4;
+  color: #14532d;
+  font-size: 12px;
+}
+.designer-pwa .warn-box,
+.designer-pwa .success-box {
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+/* Dialogs */
+.designer-pwa .modal-backdrop {
+  background: #0f172a61;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+}
+.designer-pwa .modal {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px #0f172a2e;
+  color: var(--ink);
+}
+.designer-pwa .modal-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.designer-pwa .modal-head h2 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.designer-pwa .modal-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.designer-pwa .modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  flex: 0 0 auto;
+}
+.designer-pwa .modal-body h3 {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}

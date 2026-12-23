@@ -26,7 +26,10 @@ func EmbeddedFontForText(family string, bold, italic bool, text string) (*openty
 		}
 		return cjkRegularTTF, nil
 	}
-	if family != "" && !strings.EqualFold(family, "Noto Sans") {
+	if f, ok := bundledFont(family, bold, italic); ok && f != nil {
+		return f, nil
+	}
+	if family != "" {
 		if path := systemFontFile(family, bold, italic); path != "" {
 			if f, err := loadSystemFont(path); err == nil {
 				return f, nil

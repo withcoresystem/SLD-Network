@@ -157,9 +157,17 @@
   function apply() {
     onapply(table)
   }
+  function handleDialogKey(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault()
+      oncancel()
+    }
+  }
+
 </script>
 
-<div class="modal-backdrop" onwheel={(e) => e.stopPropagation()}>
+<svelte:window onkeydown={handleDialogKey} />
+<div class="modal-backdrop" onwheel={(e) => e.stopPropagation()} onclick={(e) => { if (e.target === e.currentTarget) oncancel() }}>
   <div class="modal table-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Edit table">
     <header class="modal-head">
       <div>
@@ -181,10 +189,10 @@
           </select>
           <button class="btn" disabled={!field} onclick={() => insertToken(true)}>Bind</button>
           <button class="btn" disabled={!field} onclick={() => insertToken(false)}>Token</button>
-          <label class="field tbl-num"><span>Header rows</span><input class="input" type="number" min="0" value={table.headerRows || 0} oninput={(e) => (table.headerRows = Math.max(0, Number(e.currentTarget.value)))} /></label>
-          <label class="field tbl-color"><span>Border</span><input class="input" type="color" value={table.borderColor || '#111827'} oninput={(e) => (table.borderColor = e.currentTarget.value)} /></label>
-          <label class="field tbl-num"><span>Width</span><input class="input" type="number" min="0.05" step="0.05" value={table.borderWidthMm || 0.2} oninput={(e) => (table.borderWidthMm = Number(e.currentTarget.value))} /></label>
-          <label class="field tbl-num"><span>Padding</span><input class="input" type="number" min="0" step="0.1" value={table.cellPaddingMm ?? 1} oninput={(e) => (table.cellPaddingMm = Number(e.currentTarget.value))} /></label>
+          <label class="field tbl-num" title="Header rows"><span>Header</span><input class="input" type="number" min="0" value={table.headerRows || 0} oninput={(e) => (table.headerRows = Math.max(0, Number(e.currentTarget.value)))} /></label>
+          <label class="field tbl-color" title="Border colour"><span>Border</span><span class="tbl-swatch" style={`background:${table.borderColor || '#111827'}`}><input type="color" value={table.borderColor || '#111827'} oninput={(e) => (table.borderColor = e.currentTarget.value)} /></span></label>
+          <label class="field tbl-num" title="Border width (mm)"><span>Width</span><input class="input" type="number" min="0.05" step="0.05" value={table.borderWidthMm || 0.2} oninput={(e) => (table.borderWidthMm = Number(e.currentTarget.value))} /></label>
+          <label class="field tbl-num" title="Cell padding (mm)"><span>Pad</span><input class="input" type="number" min="0" step="0.1" value={table.cellPaddingMm ?? 1} oninput={(e) => (table.cellPaddingMm = Number(e.currentTarget.value))} /></label>
         </div>
         <div class="tbl-row tbl-scope-row">
           <div class="tbl-scopes">
@@ -250,37 +258,41 @@
   .table-dialog { width: min(1040px, calc(100vw - 32px)); }
   .table-dialog-body { gap: 8px; }
   .tbl-toolbar { border-bottom: 1px solid var(--line); padding-bottom: 7px; display: flex; flex-direction: column; gap: 6px; }
-  .tbl-row { display: flex; align-items: flex-end; column-gap: 4px; row-gap: 6px; flex-wrap: wrap; }
+  .tbl-row { display: flex; align-items: center; column-gap: 5px; row-gap: 6px; flex-wrap: wrap; }
   .tbl-row .btn, .tbl-row .input, .tbl-row .select {
     height: var(--control-h-sm); min-height: var(--control-h-sm);
     border-radius: var(--control-radius); font-size: var(--control-font-sm); padding: 3px 6px;
   }
-  .tbl-row .btn { align-self: flex-end; padding: 0 8px; }
-  .tbl-row .field { gap: 2px; }
-  .tbl-row .field > span { font-size: 10px; line-height: 1.1; }
+  .tbl-row .btn { padding: 0 8px; }
+  .tbl-row .field { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+  .tbl-row .field > span { font-size: 10px; line-height: 1; white-space: nowrap; }
   .tbl-field { width: 104px; }
   .tbl-font { width: 150px; }
   .tbl-pt { width: 58px; padding: 3px 5px; text-align: center; }
-  .tbl-num { width: 64px; }
-  .tbl-num .input { padding: 3px 5px; }
-  .tbl-color { width: 58px; }
-  .tbl-color .input { padding: 2px; }
+  .tbl-num { width: auto; }
+  .tbl-num .input { width: 46px; padding: 3px 4px; text-align: center; }
+  .tbl-color { width: auto; }
+  .tbl-swatch { position: relative; display: inline-block; width: 38px; height: var(--control-h-sm); border: 1px solid var(--line); border-radius: var(--control-radius); background: #fff; overflow: hidden; }
+  .tbl-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
   .tbl-scope-row { align-items: center; }
   .tbl-scopes { display: inline-flex; border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; height: var(--control-h-sm); align-items: stretch; }
   .tbl-tab { border: 0; background: #fff; color: #667085; border-right: 1px solid var(--line); padding: 0 8px; font-size: var(--control-font-sm); display: inline-flex; align-items: center; }
   .tbl-scope-row .icon-btn { width: var(--control-h-sm); height: var(--control-h-sm); }
   .tbl-scope-row .btn { padding: 0 8px; }
   .tbl-tab:last-child { border-right: 0; }
-  .tbl-tab.active { background: #f0fdfa; color: var(--brand); font-weight: 700; }
+  .tbl-tab.active { background: color-mix(in srgb, var(--brand) 8%, #fff); color: var(--brand); font-weight: 700; }
   .tbl-sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
-  .tbl-grid { display: grid; gap: 1px; background: #cfd8e3; border: 1px solid #cfd8e3; max-height: calc(100vh - 330px); overflow: auto; }
-  .tbl-corner, .tbl-col, .tbl-row-height { background: #f1f5f9; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 3px; }
-  .tbl-col .input, .tbl-row-height .input { width: 54px; height: 25px; padding: 2px 4px; font-size: 10.5px; text-align: center; }
+  .tbl-grid { display: grid; gap: 1px; background: #d8dfe8; border: 1px solid #d8dfe8; max-height: calc(100vh - 330px); overflow: auto; }
+  .tbl-corner, .tbl-col, .tbl-row-height { background: #f4f6f8; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 3px; }
+  .tbl-col .input, .tbl-row-height .input {
+    width: 54px; height: 25px; padding: 2px 4px; font-size: 10.5px; text-align: center;
+    background: #fff; border: 1px solid #dbe3ec; border-radius: 4px;
+  }
   .tbl-corner { font-size: 9px; color: var(--muted); font-weight: 700; }
   .tbl-cell {
     border: 0; resize: vertical; min-height: 44px; padding: 7px; font: inherit; font-size: 11.5px;
-    outline: none; line-height: 1.35;
+    outline: none; line-height: 1.35; background: #fff;
   }
   .tbl-cell.header { background: #eef2f7; font-weight: 650; }
-  .tbl-cell.active { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand) 55%, transparent); background: #f7fffd; }
+  .tbl-cell.active { box-shadow: inset 0 0 0 2px var(--brand); }
 </style>

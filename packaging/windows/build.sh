@@ -2,14 +2,14 @@
 # Build the Windows NSIS setup from the prebuilt sld-agent.exe.
 #
 # Usage:
-#   VERSION=1.0.0 ./packaging/windows/build.sh
+#   VERSION=1.1.0 ./packaging/windows/build.sh
 #
 # Requires makensis (NSIS). The resulting setup is unsigned; verify the
 # published SHA256SUMS until Authenticode signing is available.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-VERSION=${VERSION:-1.0.0}
+VERSION=${VERSION:-1.1.0}
 OUTDIR=${OUTDIR:-"$ROOT/dist"}
 AGENT_EXE=${AGENT_EXE:-"$ROOT/bin/sld-agent.exe"}
 INSTALL_PS1=${INSTALL_PS1:-"$ROOT/deploy/install-agent-windows.ps1"}

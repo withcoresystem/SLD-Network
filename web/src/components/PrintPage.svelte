@@ -634,6 +634,10 @@
     if (value === 'sidecar') {
       form.mode = 'sidecar'
       if (!showCustomPrinterDpi && ![203, 300, 600].includes(form.dpi)) showCustomPrinterDpi = true
+    } else if (value === 'sbpl' || value === 'dpl' || value === 'ipl') {
+      form.mode = 'raster'
+    } else if (form.mode === 'sidecar' || form.mode === 'raster' && !['zpl', 'tspl'].includes(value)) {
+      form.mode = 'native'
     } else if (form.mode === 'sidecar') {
       form.mode = 'native'
     }
@@ -1129,7 +1133,7 @@
       <header class="modal-head">
         <div>
           <h2>{editing ? 'Edit printer' : 'New printer'}</h2>
-          <p class="muted small" style="margin:4px 0 0">Server sends raw protocol bytes over TCP or a device path.</p>
+          <p class="muted small" style="margin:4px 0 0">Server renders the label and sends raw protocol bytes over TCP or a device path.</p>
         </div>
         <button type="button" class="modal-close icon-btn" onclick={() => (editorOpen = false)}>×</button>
       </header>
@@ -1145,13 +1149,16 @@
             <select class="select" value={form.protocol} onchange={(e) => changePrinterProtocol(e.currentTarget.value)}>
               <option value="zpl">ZPL</option>
               <option value="tspl">TSPL</option>
+              <option value="sbpl">SBPL (SATO)</option>
+              <option value="dpl">DPL (Datamax / Honeywell)</option>
+              <option value="ipl">IPL (Intermec / Honeywell)</option>
               {#if sidecarPrintEnabled}<option value="sidecar">Sidecar protocol pack</option>{/if}
             </select>
           </label>
           <label class="field">
             <span>Mode</span>
             <select class="select" bind:value={form.mode}>
-              <option value="native">Native commands</option>
+              <option value="native" disabled={['sbpl', 'dpl', 'ipl'].includes(form.protocol)}>Native commands</option>
               <option value="raster">Full raster</option>
               {#if sidecarPrintEnabled}<option value="sidecar">Sidecar pack</option>{/if}
             </select>

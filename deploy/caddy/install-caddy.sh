@@ -3,7 +3,7 @@
 #
 # Usage:
 #   sudo ./deploy/caddy/install-caddy.sh https://sld-network.example
-#   sudo ./deploy/caddy/install-caddy.sh https://sld.example.local
+#   sudo ./deploy/caddy/install-caddy.sh https://192.168.1.162
 #
 # Caddy is not in the RHEL/Alma/Rocky base repositories; it is installed from
 # the @caddy/caddy COPR repository. The script also applies the SELinux file

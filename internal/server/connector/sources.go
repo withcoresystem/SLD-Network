@@ -105,6 +105,22 @@ func previewFile(cfg Config, query string, limit int) (*Preview, error) {
 	if info.Size() > maxSourceBytes {
 		return nil, fmt.Errorf("source file is larger than 32 MB")
 	}
+	// Access and multi-table/worksheet connectors are materialized into a JSON
+	// snapshot in the browser (using the Access parser) and stored as a
+	// connector asset. The server reads the normalized snapshot directly.
+	if optionBool(cfg.Options, "materialized", false) &&
+		(kind == "csv" || kind == "json" || kind == "xlsx" || kind == "excel" || kind == "access" || kind == "accdb" || kind == "mdb") {
+		data, err := os.ReadFile(cfg.Path)
+		if err != nil {
+			return nil, err
+		}
+		preview, err := previewMaterializedJSON(data, limit)
+		if err != nil {
+			return nil, err
+		}
+		preview.ElapsedMS = time.Since(start).Milliseconds()
+		return preview, nil
+	}
 	switch kind {
 	case "csv":
 		data, err := os.ReadFile(cfg.Path)
@@ -135,6 +151,8 @@ func previewFile(cfg Config, query string, limit int) (*Preview, error) {
 		}
 		preview.ElapsedMS = time.Since(start).Milliseconds()
 		return preview, nil
+	case "access", "accdb", "mdb":
+		return nil, fmt.Errorf("Access connectors use a materialized snapshot; re-open the connector and save it again")
 	default:
 		return nil, fmt.Errorf("unsupported file connector kind %q", cfg.Kind)
 	}
@@ -361,6 +379,18 @@ func previewFromJSONItems(items []any, limit int) *Preview {
 		Columns: columns, Rows: rows, RowCount: len(rows), Truncated: truncated,
 		Fingerprint: fingerprint(columns),
 	}
+}
+
+func previewMaterializedJSON(data []byte, limit int) (*Preview, error) {
+	var root any
+	if err := json.Unmarshal(data, &root); err != nil {
+		return nil, fmt.Errorf("materialized snapshot is not valid JSON: %w", err)
+	}
+	items, err := jsonRows(root, "")
+	if err != nil {
+		return nil, err
+	}
+	return previewFromJSONItems(items, limit), nil
 }
 
 func normalizeJSONValue(value any) any {

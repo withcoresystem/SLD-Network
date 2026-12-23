@@ -13,7 +13,7 @@ connectors, role-based access, centralized print control and Restic backup.
 The target deployment is a small or medium site where one or two IT
 administrators cover infrastructure, printing, security and backup. It is a
 single-node application: one Linux host, one application process, SQLite and
-Caddy. High availability is not part of the 1.0.x design.
+Caddy. High availability is not part of the 1.1.x design.
 
 ## Why SLD-Network
 
@@ -38,6 +38,9 @@ Caddy. High availability is not part of the 1.0.x design.
 
 - Browser-based WYSIWYG label designer with text, rich text, images, tables,
   shapes, lines, barcodes and QR codes.
+- PWA-style designer workspace with schema v3 templates, optional multi-page
+  authoring (off by default), bundled OpenMono Nerd font and configurable
+  barcode symbology visibility.
 - Template folders, tags, favorites, search, thumbnails and draft autosave.
 - Immutable published versions; jobs and reprints keep the pinned version.
 - Import/export `.sld`, printer-native code, PNG, JPEG, SVG and PDF where
@@ -48,7 +51,8 @@ Caddy. High availability is not part of the 1.0.x design.
 
 ### Printing and agents
 
-- Direct TCP 9100 printing from the server.
+- Direct network printing from the server, including ZPL/TSPL native or raster
+  and full-page raster output for SBPL, DPL and IPL.
 - Windows agent with spooler support; Linux agent with CUPS/USB/serial support.
 - Outbound HTTPS polling: no inbound port is opened on the agent host.
 - Local payload queue, job lease, ACK states and `uncertain` handling when a
@@ -60,7 +64,10 @@ Caddy. High availability is not part of the 1.0.x design.
 ### Data connectors
 
 - Microsoft SQL Server, PostgreSQL, MySQL/MariaDB and SQLite.
-- Read-only queries and stored procedures; no writes to source systems.
+- Static file connectors for CSV/TSV, JSON, Excel workbooks and Microsoft Access
+  (`.mdb`/`.accdb`, optional password), with worksheet/table selection and left
+  joins stored as normalized snapshots.
+- Read-only queries; no writes to source systems.
 - Named filters, parameterized queries, preview and field mapping.
 - Print-profile data formats for dates, numbers, booleans, strings, regex
   replacement and concatenated fields.
@@ -74,7 +81,8 @@ Caddy. High availability is not part of the 1.0.x design.
 - Branding: display name, legal name, login message, support email, logo and
   favicon.
 - Caddy HTTPS entrypoint; the application binds to `127.0.0.1:8080` only.
-- SELinux policy modules for the application, Caddy and backup mounts.
+- SELinux policy modules for the application, Caddy and backup mounts, including
+  direct outbound printer ports 9100, 515 and 631.
 - firewalld integration and systemd hardening.
 
 ### Backup and recovery
@@ -120,10 +128,10 @@ Release binaries and the admin guide are published on
 
 | Component | File | Notes |
 |---|---|---|
-| Server bundle | `sld-network-1.0.0-linux-amd64.tar.gz` | RHEL/Alma/Rocky 9/10, x86_64 |
-| Windows agent | `sld-agent-1.0.0-windows-amd64-setup.exe` | Windows 10/11 x64, NSIS setup |
-| Linux agent | `sld-agent-1.0.0-1.x86_64.rpm` | RHEL-family 9/10, x86_64 |
-| Admin guide | [SLD-Network-Administration-Guide-1.0.0.pdf](dist/SLD-Network-Administration-Guide-1.0.0.pdf) | 67-page PDF with TOC, bookmarks and searchable text |
+| Server bundle | `sld-network-1.1.0-linux-amd64.tar.gz` | RHEL/Alma/Rocky 9/10, x86_64 |
+| Windows agent | `sld-agent-1.1.0-windows-amd64-setup.exe` | Windows 10/11 x64, NSIS setup |
+| Linux agent | `sld-agent-1.1.0-1.x86_64.rpm` | RHEL-family 9/10, x86_64 |
+| Admin guide | [SLD-Network-Administration-Guide-1.1.0.pdf](dist/SLD-Network-Administration-Guide-1.1.0.pdf) | 73-page PDF with TOC, bookmarks, thumbnails and searchable text |
 | Desktop edition | [SimpleLabelDesigner](https://github.com/withcoresystem/SimpleLabelDesigner/releases) | Separate local-first Windows/Linux workstation app |
 
 The server bundle includes `setup.sh` and the admin guide PDF. Release assets
@@ -132,9 +140,9 @@ also include `SHA256SUMS`; verify it after download.
 The desktop edition is a separate application for single-workstation, offline or
 laptop-based work. It is not part of the SLD-Network server installer.
 
-Release notes: [SLD-Network v1.0.0](dist/RELEASE_NOTES.md).
+Release notes: [SLD-Network v1.1.0](dist/RELEASE_NOTES.md).
 
-> Binaries are unsigned in 1.0.x. Verify the published SHA256 checksum before
+> Binaries are unsigned in 1.1.x. Verify the published SHA256 checksum before
 > installation.
 
 ## Quick start
@@ -142,8 +150,8 @@ Release notes: [SLD-Network v1.0.0](dist/RELEASE_NOTES.md).
 ### Server
 
 ```bash
-tar -xzf sld-network-1.0.0-linux-amd64.tar.gz
-cd sld-network-1.0.0-linux-amd64
+tar -xzf sld-network-1.1.0-linux-amd64.tar.gz
+cd sld-network-1.1.0-linux-amd64
 sudo ./setup.sh --site-address https://sld.example.local
 ```
 
@@ -153,7 +161,7 @@ On a fresh install, retrieve the generated admin password:
 sudo journalctl -u sld-network --no-pager | grep -A3 "initial admin created"
 ```
 
-Open `https://sld.example.local`, sign in as `admin` and change the password.
+Open `https://sld.example.local`, sign in as `sldadmin` and change the password.
 For TLS trust, distribute the Caddy CA from
 `/etc/sld-network/caddy-root.pem` or install an organization certificate.
 
@@ -163,19 +171,19 @@ Create an agent in **Print → Agents**, download `agent-config.json`, then run
 the setup as Administrator:
 
 ```powershell
-.\sld-agent-1.0.0-windows-amd64-setup.exe /S /CONFIG=C:\temp\agent-config.json
+.\sld-agent-1.1.0-windows-amd64-setup.exe /S /CONFIG=C:\temp\agent-config.json
 ```
 
 ### Linux agent
 
 ```bash
-sudo dnf install -y ./sld-agent-1.0.0-1.x86_64.rpm
+sudo dnf install -y ./sld-agent-1.1.0-1.x86_64.rpm
 sudo install -m 0600 -o sld-agent -g sld-agent \
   ./agent-config.json /etc/sld-agent/config.json
 sudo systemctl enable --now sld-agent
 ```
 
-The [admin guide PDF](dist/SLD-Network-Administration-Guide-1.0.0.pdf) contains
+The [admin guide PDF](dist/SLD-Network-Administration-Guide-1.1.0.pdf) contains
 the complete installation, printing, connector, backup, security and
 troubleshooting procedures.
 
@@ -236,7 +244,8 @@ Server OS : RHEL, AlmaLinux, Rocky Linux 9/10, x86_64
 Server    : one Linux host, one sld-network process, SQLite, Caddy
 Browser   : current Chrome/Edge/Firefox
 Agents    : Windows 10/11 x64, RHEL-family Linux x86_64
-Printing  : network TCP 9100, Windows spooler, CUPS, USB/serial, sidecar
+Printing  : network TCP 9100 / LPD 515 / IPP 631, Windows spooler, CUPS, USB/serial, sidecar
+Protocols : ZPL, TSPL, SBPL, DPL, IPL, sidecar
 Backup    : Restic 0.20.0, local path, NFS or SMB/CIFS
 ```
 

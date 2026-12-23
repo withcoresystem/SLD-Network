@@ -61,6 +61,12 @@ func Render(t *label.Template, profile Profile, copies int) ([]byte, error) {
 		// TSPL BITMAP uses the opposite bit convention: 0 = black, 1 = white.
 		payload := hex.EncodeToString(invertBits(bits))
 		return encodeTSPL(t, bpr, h, payload, profile, copies), nil
+	case "sbpl":
+		return encodeSBPLPage(t.Size.WidthMM, t.Size.HeightMM, w, h, bpr, bits, profile, copies), nil
+	case "dpl":
+		return encodeDPLPage(t.Size.WidthMM, t.Size.HeightMM, w, h, bpr, bits, profile, copies), nil
+	case "ipl":
+		return encodeIPLPage(t.Size.WidthMM, t.Size.HeightMM, w, h, bpr, bits, profile, copies)
 	default:
 		return nil, fmt.Errorf("unsupported protocol %q", profile.Protocol)
 	}
@@ -134,4 +140,17 @@ func clamp(v, min, max int) int {
 		return max
 	}
 	return v
+}
+
+// isNativePrinterFont reports whether a text element can safely use the
+// printer's built-in font. Bundled label fonts (Noto Sans, Liberation Sans and
+// their aliases) are acceptable for existing native output; custom fonts and
+// OpenMono Nerd must be rasterized to keep preview/print identical.
+func isNativePrinterFont(family string) bool {
+	switch strings.ToLower(strings.TrimSpace(family)) {
+	case "", "noto sans", "liberation sans", "arial", "inter":
+		return true
+	default:
+		return false
+	}
 }

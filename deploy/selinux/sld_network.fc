@@ -1,2 +1,4 @@
 /var/lib/sld-network(/.*)? gen_context(system_u:object_r:sld_network_var_lib_t,s0)
+/usr/bin/sld-network -- gen_context(system_u:object_r:sld_network_exec_t,s0)
+/usr/libexec/sld-network/restic -- gen_context(system_u:object_r:bin_t,s0)
 /var/log/sld-network(/.*)? gen_context(system_u:object_r:sld_network_var_log_t,s0)

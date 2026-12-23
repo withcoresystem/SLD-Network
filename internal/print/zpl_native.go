@@ -98,6 +98,9 @@ func zplText(b *strings.Builder, el label.Element, x, y, pxPerMM float64) error 
 	if el.Text == "" || strings.ContainsAny(el.Text, "\n\r^~\\") || !isASCII(el.Text) {
 		return errNativeUnsupported
 	}
+	if !isNativePrinterFont(el.Style.FontFamily) {
+		return errNativeUnsupported
+	}
 	if el.Style.Align != "" && el.Style.Align != "left" {
 		return errNativeUnsupported
 	}

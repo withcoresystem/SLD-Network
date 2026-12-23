@@ -52,6 +52,9 @@ func ListFonts() []string {
 		out = append(out, name)
 	}
 	add("Noto Sans")
+	add("Liberation Sans")
+	add("Arial")
+	add("OpenMono Nerd")
 	for _, family := range fontFamilies {
 		add(family)
 	}

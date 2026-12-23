@@ -142,6 +142,17 @@ export interface TemplateMetadata {
   [key: string]: unknown
 }
 
+export interface TemplatePage {
+  id: string
+  name?: string
+  dpi?: number
+  size?: { widthMm: number; heightMm: number }
+  layout?: Record<string, unknown>
+  elements: TemplateElement[]
+  groups?: LayerGroup[]
+  [key: string]: unknown
+}
+
 export interface TemplateDoc {
   schemaVersion: number
   id?: string
@@ -153,8 +164,24 @@ export interface TemplateDoc {
   metadata?: TemplateMetadata
   serial?: SerialSettings
   code?: CodeRule
-  groups?: LayerGroup[]
+  pages: TemplatePage[]
+  [key: string]: unknown
+}
+
+// Single-page view consumed by the Konva editor.
+export interface EditorDoc {
+  schemaVersion: number
+  id?: string
+  name?: string
+  version?: number
+  size: { widthMm: number; heightMm: number }
+  dpi?: number
+  layout?: Record<string, unknown>
+  metadata?: TemplateMetadata
+  serial?: SerialSettings
+  code?: CodeRule
   elements: TemplateElement[]
+  groups?: LayerGroup[]
   [key: string]: unknown
 }
 
@@ -188,14 +215,32 @@ export type BarcodeSymbology =
   | 'upce'
   | 'gs1-128'
   | 'gs1databar'
+  | 'gs1databartruncated'
+  | 'gs1databarstacked'
+  | 'gs1databarstackedomni'
   | 'gs1databarlimited'
+  | 'gs1databarexpanded'
+  | 'gs1databarexpandedstacked'
   | 'itf'
   | 'itf14'
   | 'codabar'
+  | 'industrial2of5'
+  | 'matrix2of5'
+  | 'msi'
+  | 'postnet'
+  | 'upcaddon'
+  | 'bookland'
+  | 'uspsimb'
   | 'qr'
+  | 'microqr'
+  | 'rmqr'
   | 'datamatrix'
+  | 'gs1datamatrix'
   | 'pdf417'
+  | 'micropdf417'
+  | 'maxicode'
   | 'aztec'
+  | 'gs1qr'
 
 export interface BarcodeSpec {
   symbology: BarcodeSymbology | string

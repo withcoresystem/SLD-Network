@@ -50,8 +50,13 @@ func validateBarcode(b *label.Barcode) error {
 	case "upce", "upc-e":
 		_, err := encodeUPCE(data)
 		return err
-	case "gs1databar", "databar", "rss14", "gs1databarlimited", "databarlimited":
-		return validateDataBar(data, sym == "gs1databarlimited" || sym == "databarlimited")
+	case "gs1databar", "databar", "rss14", "gs1databartruncated", "databartruncated",
+		"gs1databarstacked", "databarstacked", "gs1databarstackedomni", "databarstackedomni":
+		return validateDataBar(data, false)
+	case "gs1databarlimited", "databarlimited":
+		return validateDataBar(data, true)
+	case "gs1databarexpanded", "databarexpanded", "gs1databarexpandedstacked", "databarexpandedstacked":
+		return requireGS1ElementString(data)
 	case "itf", "interleaved2of5":
 		if !digitsOnly(data) {
 			return fmt.Errorf("ITF needs digits only")
@@ -63,21 +68,74 @@ func validateBarcode(b *label.Barcode) error {
 		return validateGTIN(data, 13, "ITF-14")
 	case "codabar":
 		return validateCodabar(data)
+	case "industrial2of5", "industrial25", "matrix2of5", "matrix25", "msi":
+		if !digitsOnly(data) {
+			return fmt.Errorf("digits only")
+		}
+	case "postnet":
+		if !digitsOnly(data) || (len(data) != 5 && len(data) != 6 && len(data) != 9 && len(data) != 11) {
+			return fmt.Errorf("POSTNET needs 5, 6, 9 or 11 digits")
+		}
+	case "upcaddon", "eanaddon", "addon":
+		if !digitsOnly(data) || (len(data) != 2 && len(data) != 5) {
+			return fmt.Errorf("UPC/EAN add-on needs 2 or 5 digits")
+		}
+	case "bookland", "isbn":
+		if _, err := normalizeBookland(data); err != nil {
+			return err
+		}
+	case "uspsimb", "imb", "usps":
+		if !digitsOnly(data) || (len(data) != 20 && len(data) != 25 && len(data) != 29 && len(data) != 31) {
+			return fmt.Errorf("USPS Intelligent Mail needs a 20-digit tracking code plus an optional 5, 9 or 11 digit routing code")
+		}
+		if data[1] > '4' {
+			return fmt.Errorf("USPS Intelligent Mail second barcode ID digit must be 0-4")
+		}
 	case "qr":
 		if len([]byte(data)) > 2953 {
 			return fmt.Errorf("QR payload is too long (maximum about 2,900 bytes)")
+		}
+	case "microqr":
+		if len([]byte(data)) > 35 {
+			return fmt.Errorf("Micro QR payload is too long (maximum about 35 bytes)")
+		}
+	case "rmqr":
+		if len([]byte(data)) > 150 {
+			return fmt.Errorf("rMQR payload is too long (maximum about 150 bytes)")
 		}
 	case "datamatrix":
 		if len([]byte(data)) > 1555 {
 			return fmt.Errorf("Data Matrix payload is too long (maximum about 1,500 bytes)")
 		}
+	case "gs1datamatrix":
+		if err := requireGS1ElementString(data); err != nil {
+			return err
+		}
+		if len([]byte(data)) > 1555 {
+			return fmt.Errorf("GS1 Data Matrix payload is too long (maximum about 1,500 bytes)")
+		}
 	case "pdf417":
 		if len([]byte(data)) > 1850 {
 			return fmt.Errorf("PDF417 payload is too long (maximum about 1,800 bytes)")
 		}
+	case "micropdf417":
+		if len([]byte(data)) > 250 {
+			return fmt.Errorf("MicroPDF417 payload is too long (maximum about 250 bytes)")
+		}
+	case "maxicode":
+		if len([]byte(data)) > 93 {
+			return fmt.Errorf("MaxiCode payload is too long (maximum about 93 characters)")
+		}
 	case "aztec":
 		if len([]byte(data)) > 1914 {
 			return fmt.Errorf("Aztec payload is too long (maximum about 1,900 bytes)")
+		}
+	case "gs1qr":
+		if err := requireGS1ElementString(data); err != nil {
+			return err
+		}
+		if len([]byte(data)) > 2953 {
+			return fmt.Errorf("GS1 QR payload is too long (maximum about 2,900 bytes)")
 		}
 	}
 	return nil

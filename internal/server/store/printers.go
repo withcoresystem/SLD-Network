@@ -153,6 +153,15 @@ func normalizePrinterInput(in PrinterInput) (PrinterInput, error) {
 		if in.Mode != "native" && in.Mode != "raster" {
 			return in, fmt.Errorf("mode must be native or raster")
 		}
+	case "sbpl", "dpl", "ipl":
+		// Full-page raster languages keep preview and hardware output exact.
+		// Native element encoders are deferred until real hardware validation.
+		if in.Mode == "" {
+			in.Mode = "raster"
+		}
+		if in.Mode != "raster" {
+			return in, fmt.Errorf("%s currently supports raster mode only", in.Protocol)
+		}
 	case "sidecar":
 		if in.AgentID == "" {
 			return in, fmt.Errorf("sidecar protocol requires an agent")
@@ -169,7 +178,7 @@ func normalizePrinterInput(in PrinterInput) (PrinterInput, error) {
 			return in, fmt.Errorf("sidecar protocol requires protocolConfig.url")
 		}
 	default:
-		return in, fmt.Errorf("protocol must be zpl, tspl or sidecar")
+		return in, fmt.Errorf("protocol must be zpl, tspl, sbpl, dpl, ipl or sidecar")
 	}
 	if in.DPI == 0 {
 		in.DPI = 203

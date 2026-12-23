@@ -49,11 +49,7 @@ func PageBytes(t *label.Template, data map[string]any, format string, index, dpi
 		}
 		return raw, "jpg", nil
 	case "pdf":
-		raw, err := PNGToJPEG(page.PNG, 92)
-		if err != nil {
-			return nil, "", err
-		}
-		pdf, err := PDFFromJPEG(raw, page.WidthPx, page.HeightPx, page.MediaWidthMM, page.MediaHeightMM)
+		pdf, err := PDF(t, data, index)
 		if err != nil {
 			return nil, "", err
 		}

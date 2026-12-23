@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-VERSION=${VERSION:-1.0.0}
+VERSION=${VERSION:-1.1.0}
 OUTDIR=${OUTDIR:-"$ROOT/dist"}
 AGENT_BIN=${AGENT_BIN:-"$ROOT/bin/sld-agent"}
 

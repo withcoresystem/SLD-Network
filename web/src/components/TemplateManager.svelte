@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte'
   import { Button, PageHeader } from 'carbon-components-svelte'
   import { dismissable } from '../lib/dismissable'
+  import { normalizeTemplateDoc } from '../lib/pages'
   import type { TemplateFolder, TemplateSummary, TemplateTag, User } from '../lib/types'
   import { pushToast } from '../lib/toast'
 
@@ -63,6 +64,7 @@
   let descriptionSaving = $state(false)
   let descriptionError = $state('')
   let thumbMode = $state<'thumb' | 'preview' | 'broken'>('thumb')
+  let cardThumbModes = $state<Record<string, 'thumb' | 'preview' | 'broken'>>({})
   let folderAccessOpen = $state(false)
   let folderAccessFolder = $state<TemplateFolder | null>(null)
   let folderAccessUsers = $state<string[]>([])
@@ -129,6 +131,7 @@
   async function loadTemplates() {
     loading = true
     error = ''
+    cardThumbModes = {}
     try {
       if (view === 'recent') {
         templates = (await api.recentTemplates(60)).items
@@ -215,6 +218,20 @@
 
   function onThumbError() {
     thumbMode = thumbMode === 'thumb' ? 'preview' : 'broken'
+  }
+
+  function cardThumbMode(tpl: TemplateSummary): 'thumb' | 'preview' | 'broken' {
+    return cardThumbModes[tpl.id] || (tpl.thumbnailAssetId ? 'thumb' : 'preview')
+  }
+
+  function cardThumbUrl(tpl: TemplateSummary): string {
+    const mode = cardThumbMode(tpl)
+    return templatePreviewUrl(tpl, mode === 'thumb' ? 'thumb' : 'preview')
+  }
+
+  function onCardThumbError(tpl: TemplateSummary) {
+    const mode = cardThumbMode(tpl)
+    cardThumbModes = { ...cardThumbModes, [tpl.id]: mode === 'thumb' ? 'preview' : 'broken' }
   }
 
   async function toggleSelectedFavorite() {
@@ -517,7 +534,9 @@
       if (file.size > 8 * 1024 * 1024) throw new Error('File is larger than 8 MB')
       const text = await file.text()
       const parsed = JSON.parse(text) as Record<string, unknown>
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.elements)) {
+      const hasPages = Array.isArray(parsed.pages) && parsed.pages.length > 0
+      const hasLegacyElements = Array.isArray(parsed.elements)
+      if (!parsed || typeof parsed !== 'object' || (!hasPages && !hasLegacyElements)) {
         throw new Error('Not a valid .sld label file')
       }
       const size = parsed.size as { widthMm?: number; heightMm?: number } | undefined
@@ -526,7 +545,9 @@
       }
       const fallbackName = file.name.replace(/\.(sld|json)$/i, '')
       const name = String(parsed.name || fallbackName || 'Imported label').trim()
-      const tpl = await api.createTemplate({ name, content: parsed, tags: ['imported'] })
+      const normalized = normalizeTemplateDoc(parsed)
+      normalized.name = name
+      const tpl = await api.createTemplate({ name, content: normalized, tags: ['imported'] })
       templates = [tpl, ...templates]
       selected = tpl
       moveFolderId = tpl.folderId || ''
@@ -759,8 +780,14 @@
               </button>
             </div>
             <div class="template-thumb">
-              {#if tpl.thumbnailAssetId}
-                <img src={`/api/v1/templates/${tpl.id}/thumbnail`} alt="" loading="lazy" decoding="async" />
+              {#if cardThumbMode(tpl) !== 'broken'}
+                <img
+                  src={cardThumbUrl(tpl)}
+                  alt={`${tpl.name} label preview`}
+                  loading="lazy"
+                  decoding="async"
+                  onerror={() => onCardThumbError(tpl)}
+                />
               {:else}
                 Label preview
               {/if}
@@ -1156,9 +1183,9 @@
   .tag-input { border: 0; outline: 0; min-width: 90px; flex: 1 1 90px; font: inherit; font-size: 11.5px; padding: 2px 4px; background: transparent; }
   .tag-suggestions { display: flex; flex-wrap: wrap; gap: 4px; }
   .tag-suggestion { border: 1px solid var(--line); background: #f8fafc; border-radius: 999px; padding: 3px 8px; font-size: 10.5px; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
-  .tag-suggestion:hover { border-color: color-mix(in srgb, var(--brand) 40%, #fff); background: #f0fdfa; }
+  .tag-suggestion:hover { border-color: color-mix(in srgb, var(--brand) 40%, #fff); background: color-mix(in srgb, var(--brand) 6%, #fff); }
   .folder-access-modal { width: min(560px, calc(100vw - 32px)); }
   .access-user { display: flex; align-items: center; gap: 10px; padding: 9px 11px; cursor: pointer; }
-  .access-user.active { border-color: color-mix(in srgb, var(--brand) 35%, #fff); background: #f0fdfa; }
+  .access-user.active { border-color: color-mix(in srgb, var(--brand) 35%, #fff); background: color-mix(in srgb, var(--brand) 6%, #fff); }
   .access-user-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 </style>

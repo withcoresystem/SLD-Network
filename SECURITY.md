@@ -16,5 +16,5 @@ We aim to acknowledge reports within 3 business days.
 
 ## Supported versions
 
-Security fixes are provided for the current 1.0.x release line. Older builds
-should be upgraded to the latest 1.0.x release before a report is evaluated.
+Security fixes are provided for the current 1.1.x release line. Older builds
+should be upgraded to the latest 1.1.x release before a report is evaluated.

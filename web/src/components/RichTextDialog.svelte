@@ -201,9 +201,17 @@
       error = `Could not open rich text editor: ${err instanceof Error ? err.message : String(err)}`
     }
   })
+  function handleDialogKey(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault()
+      oncancel()
+    }
+  }
+
 </script>
 
-<div class="modal-backdrop" onwheel={(e) => e.stopPropagation()}>
+<svelte:window onkeydown={handleDialogKey} />
+<div class="modal-backdrop" onwheel={(e) => e.stopPropagation()} onclick={(e) => { if (e.target === e.currentTarget) oncancel() }}>
   <div class="modal rich-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="Edit rich text">
     <header class="modal-head">
       <div>
@@ -232,13 +240,13 @@
             {#each dataColumns as column}<option value={column}>{column}</option>{/each}
           </select>
           <button class="rt-btn wide" title="Insert field token" onmousedown={(e) => e.preventDefault()} onclick={insertToken}>Token</button>
-          <label class="rt-color" title="Text colour"><input type="color" value={activeColor} oninput={(e) => formatValue('color', normalizeColor(e.currentTarget.value))} /></label>
+          <label class="rt-color" title="Text colour" style={`background:${activeColor}`}><input type="color" value={activeColor} oninput={(e) => formatValue('color', normalizeColor(e.currentTarget.value))} /></label>
           <button class="rt-btn" class:active={activeSub} title="Subscript" onmousedown={(e) => e.preventDefault()} onclick={() => toggleScript('sub')}>x₂</button>
           <button class="rt-btn" class:active={activeSup} title="Superscript" onmousedown={(e) => e.preventDefault()} onclick={() => toggleScript('super')}>x²</button>
         </div>
         <div class="rt-row">
           <button class="rt-btn" title="Clear formatting" onmousedown={(e) => e.preventDefault()} onclick={() => quill?.removeFormat(0, quill.getLength())}><Icon name="refresh" size={13} /></button>
-          <label class="rt-color" title="Highlight"><input type="color" value={activeHighlight} oninput={(e) => formatValue('background', normalizeColor(e.currentTarget.value))} /></label>
+          <label class="rt-color" title="Highlight" style={`background:${activeHighlight}`}><input type="color" value={activeHighlight} oninput={(e) => formatValue('background', normalizeColor(e.currentTarget.value))} /></label>
           <span class="rt-sep"></span>
           <button class="rt-btn" class:active={activeAlign === 'left'} title="Align left" onmousedown={(e) => e.preventDefault()} onclick={() => formatValue('align', 'left')}><Icon name="alignLeft" size={13} /></button>
           <button class="rt-btn" class:active={activeAlign === 'center'} title="Align centre" onmousedown={(e) => e.preventDefault()} onclick={() => formatValue('align', 'center')}><Icon name="alignCenter" size={13} /></button>
@@ -272,19 +280,19 @@
   .rt-toolbar { border-bottom: 1px solid var(--line); padding-bottom: 7px; display: flex; flex-direction: column; gap: 5px; }
   .rt-row { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
   .rt-btn {
-    border: 1px solid transparent; background: transparent; color: #475467; min-width: var(--control-h-sm); height: var(--control-h-sm);
+    border: 1px solid transparent; background: transparent; color: #475467; min-width: var(--control-h-sm); min-height: var(--control-h-sm); height: var(--control-h-sm);
     border-radius: var(--control-radius); display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; font-size: 12px;
   }
   .rt-btn:hover { background: #f1f5f9; border-color: var(--line); }
-  .rt-btn.active { background: #ccfbf1; border-color: color-mix(in srgb, var(--brand) 35%, #fff); color: var(--brand); }
+  .rt-btn.active { background: color-mix(in srgb, var(--brand) 16%, #fff); border-color: color-mix(in srgb, var(--brand) 35%, #fff); color: var(--brand); }
   .rt-btn.wide { width: auto; padding: 0 7px; font-size: 10.5px; border-color: var(--line); background: #fff; }
   .rt-sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
-  .rt-font { width: 150px; height: var(--control-h-sm); padding: 3px 6px; font-size: var(--control-font-sm); }
-  .rt-size { width: 60px; height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
-  .rt-field { width: 110px; height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
-  .rt-line { width: 72px; height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
-  .rt-color { width: 26px; height: var(--control-h-sm); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 2px; background: #fff; }
-  .rt-color input { width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+  .rt-font { width: 150px; height: var(--control-h-sm); min-height: var(--control-h-sm); padding: 3px 6px; font-size: var(--control-font-sm); }
+  .rt-size { width: 60px; height: var(--control-h-sm); min-height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
+  .rt-field { width: 110px; height: var(--control-h-sm); min-height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
+  .rt-line { width: 72px; height: var(--control-h-sm); min-height: var(--control-h-sm); padding: 3px 5px; font-size: var(--control-font-sm); }
+  .rt-color { position: relative; width: 26px; height: var(--control-h-sm); min-height: var(--control-h-sm); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 0; background: #fff; overflow: hidden; }
+  .rt-color input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
   .rt-editor {
     min-height: 430px; max-height: calc(100vh - 330px); overflow: auto; border: 1px solid #cfd8e3;
     border-radius: 6px; background: #fff;

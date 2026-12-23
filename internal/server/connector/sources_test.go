@@ -163,3 +163,29 @@ func TestSidecarAuthAndParams(t *testing.T) {
 		t.Fatalf("preview = %+v", preview)
 	}
 }
+
+func TestPreviewMaterializedAccessSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "access.snapshot.json")
+	snapshot := `[{"id":1,"customer":"ACME","product":"Chair"},{"id":2,"customer":"Globex","product":"Table"}]`
+	if err := os.WriteFile(path, []byte(snapshot), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{
+		Kind: "access", Path: path,
+		Options: map[string]any{"materialized": true, "jsonPath": "ignored.path", "fileName": "sample.mdb"},
+	}
+	if err := Test(context.Background(), cfg); err != nil {
+		t.Fatalf("materialized access test: %v", err)
+	}
+	preview, err := RunPreview(context.Background(), cfg, "", 10)
+	if err != nil {
+		t.Fatalf("materialized access preview: %v", err)
+	}
+	if preview.RowCount != 2 || preview.Rows[1]["customer"] != "Globex" {
+		t.Fatalf("materialized access preview = %+v", preview)
+	}
+	if _, err := RunPreview(context.Background(), Config{Kind: "access", Path: path}, "", 10); err == nil {
+		t.Fatal("raw access path without snapshot should return an explicit error")
+	}
+}

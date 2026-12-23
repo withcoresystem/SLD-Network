@@ -6,8 +6,16 @@
   import { dismissable } from '../lib/dismissable'
   import TablePager from './TablePager.svelte'
   import { namedQueryParams } from '../lib/query-params'
+  import * as XLSX from 'xlsx'
+  import { AccessPasswordRequiredError, readAccessTables } from '../lib/access'
+  import { joinTableLabel, joinTableRows, tableColumns, validateTableJoin, type TableJoinConfig, type TableJoinSpec } from '../lib/tableJoin'
   import type { Connector, ConnectorPreview, ConnectorTable, Printer, TemplateSummary } from '../lib/types'
   import { pushToast } from '../lib/toast'
+
+  interface StaticTable {
+    name: string
+    rows: Record<string, unknown>[]
+  }
 
   let { permissions }: { permissions: string[] } = $props()
   const canManage = $derived(permissions.includes('connector.manage'))
@@ -23,6 +31,8 @@
         return { jsonPath: '', hasHeader: true }
       case 'xlsx':
         return { sheet: '', hasHeader: true }
+      case 'access':
+        return { hasHeader: true }
       case 'http':
         return { method: 'GET', auth: 'none', headers: {}, jsonPath: '', body: '', apiKeyHeader: 'X-API-Key' }
       case 'sidecar':
@@ -84,6 +94,22 @@
   let headersText = $state('{}')
   let fileInput = $state<HTMLInputElement>()
 
+  // Static file sources (CSV/TSV, JSON, Excel, Access) are parsed in the browser
+  // for table selection and left joins, then stored as a normalized JSON snapshot
+  // so previews, schedules and print jobs read the same rows on the server.
+  let staticTables = $state<StaticTable[]>([])
+  let staticSelection = $state('0')
+  let staticJoinDraft = $state<TableJoinConfig>({ baseTable: '', joins: [] })
+  let staticJoinError = $state('')
+  let staticError = $state('')
+  let staticLoading = $state(false)
+  let staticFileName = $state('')
+  let staticSourcePath = $state('')
+  let staticSnapshotPath = $state('')
+  let staticSnapshotSignature = $state('')
+  let staticPassword = $state('')
+  let staticSourceFile: File | Blob | null = null
+
   let templates = $state<TemplateSummary[]>([])
   let printers = $state<Printer[]>([])
   let printForm = $state({ templateId: '', printerId: '', copies: 1, limit: 100, name: '' })
@@ -131,7 +157,23 @@
     }
   }
 
+  function resetStaticState() {
+    staticTables = []
+    staticSelection = '0'
+    staticJoinDraft = { baseTable: '', joins: [] }
+    staticJoinError = ''
+    staticError = ''
+    staticLoading = false
+    staticFileName = ''
+    staticSourcePath = ''
+    staticSnapshotPath = ''
+    staticSnapshotSignature = ''
+    staticPassword = ''
+    staticSourceFile = null
+  }
+
   function selectConnector(item: Connector) {
+    resetStaticState()
     selectedId = item.id
     form = {
       name: item.name, kind: item.kind, host: item.host || '', port: item.port || defaultPort(item.kind),
@@ -152,6 +194,7 @@
   function newConnector() {
     wizardReturnId = selectedId
     selectedId = ''
+    resetStaticState()
     form = emptyForm()
     preview = null
     previewError = ''
@@ -182,9 +225,11 @@
     wizardPreviewError = ''
     wizardTables = []
     wizardBrowseOpen = false
+    if (isStaticKind(item.kind)) void hydrateStaticSource(item)
   }
 
   function discardWizard() {
+    resetStaticState()
     wizardOpen = false
     wizardStep = 'type'
     wizardError = ''
@@ -202,6 +247,7 @@
   }
 
   function chooseKind(kind: string) {
+    resetStaticState()
     form = { ...emptyForm(), kind, options: defaultOptions(kind), port: defaultPort(kind) }
     headersText = '{}'
     wizardStep = 'config'
@@ -215,14 +261,14 @@
   function kindLabel(kind: string) {
     const map: Record<string, string> = {
       postgres: 'PostgreSQL', mysql: 'MySQL / MariaDB', sqlserver: 'SQL Server', sqlite: 'SQLite file',
-      csv: 'CSV file', json: 'JSON file', xlsx: 'Excel workbook', http: 'HTTP / REST API', sidecar: 'Sidecar pack',
+      csv: 'CSV / TSV file', json: 'JSON file', xlsx: 'Excel workbook', access: 'Microsoft Access', http: 'HTTP / REST API', sidecar: 'Sidecar pack',
     }
     return map[kind] || kind
   }
 
   function kindCategory(kind: string) {
     if (['postgres', 'mysql', 'sqlserver', 'sqlite'].includes(kind)) return 'Database'
-    if (['csv', 'json', 'xlsx'].includes(kind)) return 'File'
+    if (['csv', 'json', 'xlsx', 'access'].includes(kind)) return 'File'
     if (kind === 'http') return 'Service'
     if (kind === 'sidecar') return 'Service'
     return 'Other'
@@ -246,7 +292,11 @@
   }
 
   function isFileKind(kind: string) {
-    return ['csv', 'json', 'xlsx'].includes(kind)
+    return ['csv', 'json', 'xlsx', 'access'].includes(kind)
+  }
+
+  function isStaticKind(kind: string) {
+    return ['csv', 'json', 'xlsx', 'access'].includes(kind)
   }
 
   function namePlaceholder(kind: string) {
@@ -258,6 +308,7 @@
       case 'csv': return 'Warehouse CSV'
       case 'json': return 'API export JSON'
       case 'xlsx': return 'Production schedule workbook'
+      case 'access': return 'Legacy Access database'
       case 'http': return 'ERP REST API'
       case 'sidecar': return 'ERP sidecar pack'
       default: return 'Connector name'
@@ -268,6 +319,7 @@
     switch (kind) {
       case 'json': return 'asset:… or /data/readonly/source.json'
       case 'xlsx': return 'asset:… or /data/readonly/source.xlsx'
+      case 'access': return 'asset:… (.mdb or .accdb)'
       case 'sqlite': return 'asset:… or /data/readonly/source.db'
       default: return 'asset:… or /data/readonly/source.csv'
     }
@@ -306,6 +358,398 @@
     return `${item.host || ''}${item.path || ''}`
   }
 
+  function staticBaseName(name: string) {
+    return name.replace(/\.[^.]+$/, '') || 'source'
+  }
+
+  function normalizeStaticValue(value: unknown): unknown {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      const year = value.getFullYear()
+      const month = String(value.getMonth() + 1).padStart(2, '0')
+      const day = String(value.getDate()).padStart(2, '0')
+      return `${year}-${month}-${day}`
+    }
+    if (typeof value === 'bigint') return value.toString()
+    if (value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+      return `[binary ${value.byteLength} bytes]`
+    }
+    return value
+  }
+
+  function normalizeStaticRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+    return rows.map((row) => {
+      const next: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(row)) next[key] = normalizeStaticValue(value)
+      return next
+    })
+  }
+
+  function jsonPathValue(root: unknown, path: string): unknown {
+    let current: unknown = root
+    const normalized = path.trim().replace(/^\$/, '').replace(/^\./, '')
+    if (!normalized) return current
+    for (const token of normalized.replace(/\[/g, '.').replace(/\]/g, '').replace(/['"]/g, '').split('.')) {
+      if (!token) continue
+      if (Array.isArray(current)) {
+        const index = Number(token)
+        if (!Number.isInteger(index) || index < 0 || index >= current.length) return undefined
+        current = current[index]
+      } else if (current && typeof current === 'object') {
+        if (!(token in (current as Record<string, unknown>))) return undefined
+        current = (current as Record<string, unknown>)[token]
+      } else {
+        return undefined
+      }
+    }
+    return current
+  }
+
+  function staticTablesFromJson(value: unknown, fileName: string, jsonPath = ''): StaticTable[] {
+    let target = value
+    if (jsonPath.trim()) {
+      target = jsonPathValue(value, jsonPath)
+      if (target === undefined) throw new Error(`JSON path “${jsonPath}” was not found`)
+    }
+    if (Array.isArray(target)) {
+      const rows = normalizeStaticRows(target.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item)))
+      if (!rows.length) throw new Error('no records found')
+      return [{ name: staticBaseName(fileName), rows }]
+    }
+    if (target && typeof target === 'object') {
+      const tables = Object.entries(target as Record<string, unknown>)
+        .filter(([, item]) => Array.isArray(item))
+        .map(([name, item]) => ({
+          name,
+          rows: normalizeStaticRows((item as unknown[]).filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row))),
+        }))
+        .filter((table) => table.rows.length > 0)
+      if (tables.length) return tables
+      const rows = normalizeStaticRows([target as Record<string, unknown>])
+      if (rows.length) return [{ name: staticBaseName(fileName), rows }]
+    }
+    throw new Error('no records found')
+  }
+
+  async function parseStaticSource(file: File | Blob, kind: string, password: string, options: Record<string, unknown>): Promise<StaticTable[]> {
+    const buffer = await file.arrayBuffer()
+    if (kind === 'access') {
+      const tables = await readAccessTables(buffer, password || undefined)
+      const out = tables
+        .map((table) => ({ name: table.name, rows: normalizeStaticRows(table.rows as Record<string, unknown>[]) }))
+        .filter((table) => table.rows.length > 0)
+      if (!out.length) throw new Error('no records found')
+      return out
+    }
+    if (kind === 'json') {
+      const text = new TextDecoder().decode(buffer)
+      return staticTablesFromJson(JSON.parse(text) as unknown, staticFileName || 'source.json', String(options.jsonPath || ''))
+    }
+    if (kind === 'csv') {
+      const text = new TextDecoder().decode(buffer)
+      const delimiter = String(options.delimiter || ',') || ','
+      const workbook = XLSX.read(text, { type: 'string', raw: true, cellDates: true, FS: delimiter } as XLSX.ParsingOptions)
+      const sheet = workbook.Sheets[workbook.SheetNames[0]]
+      if (!sheet) throw new Error('no records found')
+      const rows = normalizeStaticRows(XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true }) as Record<string, unknown>[])
+      if (!rows.length) throw new Error('no records found')
+      return [{ name: staticBaseName(staticFileName || 'source.csv'), rows }]
+    }
+    if (kind === 'xlsx') {
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true })
+      const out = workbook.SheetNames.map((name) => {
+        const rows = normalizeStaticRows(XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: '', raw: true }) as Record<string, unknown>[])
+        return { name, rows }
+      }).filter((table) => table.rows.length > 0)
+      if (!out.length) throw new Error('no records found')
+      return out
+    }
+    throw new Error(`Unsupported static file kind ${kind}`)
+  }
+
+  function staticTableColumnsFor(name: string): string[] {
+    const table = staticTables.find((item) => item.name === name)
+    return table ? tableColumns(table.rows) : []
+  }
+
+  function autoStaticJoinRow(baseTable: string, table: string): TableJoinSpec {
+    const baseCols = staticTableColumnsFor(baseTable)
+    const rightCols = staticTableColumnsFor(table)
+    const shared = baseCols.find((column) => rightCols.some((right) => right.toLowerCase() === column.toLowerCase())) || ''
+    const rightMatch = shared ? (rightCols.find((right) => right.toLowerCase() === shared.toLowerCase()) || '') : ''
+    return { table, leftColumn: shared, rightColumn: rightMatch }
+  }
+
+  function initialStaticJoinDraft(tables: StaticTable[]): TableJoinConfig {
+    if (tables.length < 2) return { baseTable: tables[0]?.name || '', joins: [] }
+    const baseTable = tables[0].name
+    return { baseTable, joins: [autoStaticJoinRow(baseTable, tables[1].name)] }
+  }
+
+  function invalidateStaticSnapshot() {
+    staticSnapshotPath = ''
+    staticSnapshotSignature = ''
+  }
+
+  function staticSelectionSignature(): string {
+    return JSON.stringify({
+      asset: staticSourcePath,
+      kind: form.kind,
+      selection: staticSelection,
+      join: staticSelection === 'join' ? staticJoinDraft : null,
+      delimiter: form.options.delimiter,
+      jsonPath: form.options.jsonPath,
+      fileName: staticFileName,
+    })
+  }
+
+  function resolveStaticRows(): Record<string, unknown>[] {
+    if (!staticTables.length) return []
+    if (staticSelection === 'join') {
+      const issue = validateTableJoin(staticTables, staticJoinDraft)
+      if (issue) throw new Error(issue)
+      return joinTableRows(staticTables, staticJoinDraft).rows
+    }
+    if (staticSelection === 'all') return staticTables.flatMap((table) => table.rows)
+    const table = staticTables[Number(staticSelection)] || staticTables[0]
+    return table?.rows || []
+  }
+
+  function staticSelectionLabel(): string {
+    if (staticSelection === 'join') return `joined ${joinTableLabel(staticJoinDraft)}`
+    if (staticSelection === 'all') return `all ${staticTables.length} tables`
+    const table = staticTables[Number(staticSelection)] || staticTables[0]
+    return table?.name || 'table'
+  }
+
+  function staticRowCount(): number {
+    try { return resolveStaticRows().length } catch { return 0 }
+  }
+
+  function staticJoinValidationMessage(): string {
+    if (staticSelection !== 'join') return ''
+    return validateTableJoin(staticTables, staticJoinDraft)
+  }
+
+  function selectStaticSelection(value: string) {
+    staticSelection = value
+    staticJoinError = ''
+    if (value === 'join' && (!staticJoinDraft.baseTable || !staticTables.some((table) => table.name === staticJoinDraft.baseTable))) {
+      staticJoinDraft = initialStaticJoinDraft(staticTables)
+    }
+    invalidateStaticSnapshot()
+  }
+
+  function setStaticJoinBase(table: string) {
+    const previous = staticJoinDraft.baseTable
+    let joins = staticJoinDraft.joins
+      .filter((join) => join.table !== table)
+      .map((join) => {
+        const baseCols = staticTableColumnsFor(table)
+        const rightCols = staticTableColumnsFor(join.table)
+        const leftValid = baseCols.includes(join.leftColumn)
+        const rightValid = rightCols.includes(join.rightColumn)
+        if (leftValid && rightValid) return join
+        if (table !== previous && (!leftValid || !rightValid)) {
+          const auto = autoStaticJoinRow(table, join.table)
+          return {
+            table: join.table,
+            leftColumn: leftValid ? join.leftColumn : auto.leftColumn,
+            rightColumn: rightValid ? join.rightColumn : auto.rightColumn,
+          }
+        }
+        return join
+      })
+    if (!joins.length) {
+      const other = staticTables.find((tableItem) => tableItem.name !== table)
+      if (other) joins = [autoStaticJoinRow(table, other.name)]
+    }
+    staticJoinDraft = { baseTable: table, joins }
+    staticJoinError = ''
+    invalidateStaticSnapshot()
+  }
+
+  function addStaticJoinRow() {
+    const used = new Set([staticJoinDraft.baseTable, ...staticJoinDraft.joins.map((join) => join.table)])
+    const other = staticTables.find((table) => !used.has(table.name))
+    if (!other) return
+    staticJoinDraft = { ...staticJoinDraft, joins: [...staticJoinDraft.joins, autoStaticJoinRow(staticJoinDraft.baseTable, other.name)] }
+    staticJoinError = ''
+    invalidateStaticSnapshot()
+  }
+
+  function updateStaticJoinRow(index: number, patch: Partial<TableJoinSpec>) {
+    const next = staticJoinDraft.joins.map((join, i) => i === index ? { ...join, ...patch } : join)
+    const previous = staticJoinDraft.joins[index]
+    if (previous && patch.table && patch.table !== previous.table) {
+      const auto = autoStaticJoinRow(staticJoinDraft.baseTable, patch.table)
+      next[index] = { ...next[index], leftColumn: auto.leftColumn, rightColumn: auto.rightColumn }
+    }
+    staticJoinDraft = { ...staticJoinDraft, joins: next }
+    staticJoinError = ''
+    invalidateStaticSnapshot()
+  }
+
+  function removeStaticJoinRow(index: number) {
+    staticJoinDraft = { ...staticJoinDraft, joins: staticJoinDraft.joins.filter((_, i) => i !== index) }
+    staticJoinError = ''
+    invalidateStaticSnapshot()
+  }
+
+  function useSingleStaticTable() {
+    staticSelection = '0'
+    staticJoinError = ''
+    invalidateStaticSnapshot()
+  }
+
+  async function parseLoadedStaticFile(fileArg?: File | Blob, nameArg?: string): Promise<boolean> {
+    const file = fileArg || staticSourceFile
+    const name = nameArg || staticFileName || 'source'
+    if (!file || !isStaticKind(form.kind)) return false
+    staticLoading = true
+    staticError = ''
+    staticJoinError = ''
+    try {
+      let password = staticPassword
+      let tables: StaticTable[] | null = null
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          tables = await parseStaticSource(file, form.kind, password, form.options)
+          break
+        } catch (err) {
+          if (!(err instanceof AccessPasswordRequiredError)) throw err
+          if (attempt >= 3) throw new Error('Access database password was not accepted')
+          const entered = window.prompt(attempt === 0 ? `Password for ${name}:` : 'Wrong password. Enter the Access database password again:')
+          if (entered === null) throw new Error('Access database password is required')
+          password = entered
+          staticPassword = entered
+        }
+      }
+      staticTables = tables || []
+      if (!staticTables.length) throw new Error('no records found')
+      staticSelection = '0'
+      staticJoinDraft = initialStaticJoinDraft(staticTables)
+      invalidateStaticSnapshot()
+      return true
+    } catch (err) {
+      staticTables = []
+      staticError = message(err)
+      return false
+    } finally {
+      staticLoading = false
+    }
+  }
+
+  async function reparseStaticSource() {
+    if (!staticSourceFile && staticSourcePath) {
+      try {
+        staticSourceFile = await api.downloadConnectorFile(staticSourcePath)
+      } catch (err) {
+        staticError = message(err)
+        return
+      }
+    }
+    if (!staticSourceFile) {
+      staticError = 'Upload a source file first.'
+      return
+    }
+    const ok = await parseLoadedStaticFile(staticSourceFile, staticFileName || 'source')
+    if (!ok) wizardError = staticError
+    else wizardError = ''
+  }
+
+  async function onStaticOptionChange(key: string, value: unknown) {
+    setOption(key, value)
+    invalidateStaticSnapshot()
+    if (isStaticKind(form.kind) && staticSourceFile) {
+      const ok = await parseLoadedStaticFile(staticSourceFile, staticFileName || 'source')
+      if (!ok) wizardError = staticError
+    }
+  }
+
+  async function hydrateStaticSource(item: Connector) {
+    const opts = item.options || {}
+    staticFileName = String(opts.fileName || staticFileName || '')
+    staticSourcePath = String(opts.sourcePath || (item.path?.startsWith('asset:') ? item.path : ''))
+    staticSnapshotPath = item.path && opts.materialized ? item.path : ''
+    staticLoading = true
+    staticError = ''
+    try {
+      let blob: Blob | null = null
+      if (staticSourcePath) blob = await api.downloadConnectorFile(staticSourcePath)
+      else if (item.path?.startsWith('asset:')) blob = await api.downloadConnectorFile(item.path)
+      if (!blob) {
+        staticError = 'Source file is on a server path. Upload the file again to configure tables or joins.'
+        return
+      }
+      staticSourceFile = blob
+      const ok = await parseLoadedStaticFile(blob, staticFileName || 'source')
+      if (!ok) return
+      const mode = String(opts.tableMode || '0')
+      const join = opts.join as TableJoinConfig | null | undefined
+      if (join && join.baseTable && Array.isArray(join.joins)) staticJoinDraft = JSON.parse(JSON.stringify(join)) as TableJoinConfig
+      if (mode === 'join' && staticJoinDraft.baseTable) staticSelection = 'join'
+      else if (mode === 'all') staticSelection = 'all'
+      else if (/^\d+$/.test(mode) && staticTables[Number(mode)]) staticSelection = mode
+      else staticSelection = '0'
+    } catch (err) {
+      staticError = message(err)
+    } finally {
+      staticLoading = false
+    }
+  }
+
+  async function prepareStaticSnapshot(): Promise<boolean> {
+    if (!isStaticKind(form.kind) || !staticTables.length) return true
+    const signature = staticSelectionSignature()
+    if (staticSnapshotPath && staticSnapshotSignature === signature) return true
+    let rows: Record<string, unknown>[]
+    try {
+      rows = resolveStaticRows()
+    } catch (err) {
+      const text = message(err)
+      staticJoinError = text
+      wizardError = text
+      return false
+    }
+    if (!rows.length) {
+      wizardError = 'The selected table or join returned no rows.'
+      return false
+    }
+    const payload = JSON.stringify(rows)
+    const payloadBytes = new TextEncoder().encode(payload).length
+    if (payloadBytes > 16 * 1024 * 1024) {
+      wizardError = 'Selected static snapshot is larger than 16 MB. Reduce the rows or choose a single table.'
+      return false
+    }
+    try {
+      const upload = new File([payload], `${staticBaseName(staticFileName || form.name || 'connector')}.snapshot.json`, { type: 'application/json' })
+      const uploaded = await api.uploadConnectorFile(upload)
+      staticSnapshotPath = uploaded.path
+      staticSnapshotSignature = signature
+      form = {
+        ...form,
+        path: uploaded.path,
+        query: '',
+        options: {
+          ...form.options,
+          materialized: true,
+          sourcePath: staticSourcePath || String(form.options.sourcePath || ''),
+          sourceAssetId: staticSourcePath ? staticSourcePath.replace(/^asset:/, '') : String(form.options.sourceAssetId || ''),
+          fileName: staticFileName || String(form.options.fileName || ''),
+          tableMode: staticSelection,
+          tableLabel: staticSelectionLabel(),
+          join: staticSelection === 'join' ? JSON.parse(JSON.stringify(staticJoinDraft)) : null,
+          materializedRows: rows.length,
+          snapshotAssetId: uploaded.assetId,
+        },
+      }
+      return true
+    } catch (err) {
+      wizardError = `Could not store data snapshot: ${message(err)}`
+      return false
+    }
+  }
+
   async function uploadConnectorSource(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     const file = input.files?.[0]
@@ -313,22 +757,59 @@
     if (!file) return
     uploadingFile = true
     wizardError = ''
+    staticError = ''
     try {
       const uploaded = await api.uploadConnectorFile(file)
       const ext = (file.name.split('.').pop() || '').toLowerCase()
-      const kind = ext === 'csv' ? 'csv' : ext === 'json' ? 'json' : ext === 'xlsx' ? 'xlsx' : ext === 'db' || ext === 'sqlite' || ext === 'sqlite3' ? 'sqlite' : form.kind
+      const kind = ext === 'csv' || ext === 'tsv' ? 'csv'
+        : ext === 'json' ? 'json'
+        : ext === 'xlsx' || ext === 'xls' ? 'xlsx'
+        : ext === 'mdb' || ext === 'accdb' ? 'access'
+        : ext === 'db' || ext === 'sqlite' || ext === 'sqlite3' ? 'sqlite'
+        : form.kind
+      const options: Record<string, unknown> = {
+        ...defaultOptions(kind),
+        ...(form.kind === kind ? form.options : {}),
+        fileName: uploaded.name,
+        sourcePath: uploaded.path,
+        sourceAssetId: uploaded.assetId,
+      }
+      if (ext === 'tsv') options.delimiter = '\t'
       form = {
         ...form,
         kind,
         path: uploaded.path,
-        options: { ...defaultOptions(kind), ...form.options, fileName: uploaded.name },
+        port: kind === 'sqlite' ? 0 : defaultPort(kind),
+        query: kind === 'sqlite' || kind === 'http' || kind === 'sidecar' ? form.query : '',
+        options,
       }
-      if (kind === 'sqlite' && !form.port) form.port = 0
+      if (isStaticKind(kind)) {
+        const previousPassword = staticPassword
+        resetStaticState()
+        if (kind === 'access') staticPassword = previousPassword
+        staticFileName = uploaded.name
+        staticSourcePath = uploaded.path
+        staticSourceFile = file
+        const ok = await parseLoadedStaticFile(file, uploaded.name)
+        if (!ok) wizardError = staticError
+      } else {
+        resetStaticState()
+      }
     } catch (err) {
       wizardError = message(err)
     } finally {
       uploadingFile = false
     }
+  }
+
+  function staticSourceLabel(): string {
+    return staticFileName || String(form.options.fileName || form.path || 'source')
+  }
+
+  function tableSelectionText(item: Connector): string {
+    const opts = item.options || {}
+    if (opts.tableLabel) return String(opts.tableLabel)
+    return item.query || '—'
   }
 
   function parseHeaders(): Record<string, string> | null {
@@ -356,7 +837,7 @@
     }
   }
 
-  function wizardNext() {
+  async function wizardNext() {
     if (wizardStep === 'type') {
       wizardStep = 'config'
       return
@@ -369,9 +850,17 @@
       wizardError = 'Headers must be a valid JSON object.'
       return
     }
+    if (isFileKind(form.kind) && !form.path) {
+      wizardError = 'Upload a source file first.'
+      return
+    }
+    if (isStaticKind(form.kind) && staticTables.length) {
+      wizardError = ''
+      if (!(await prepareStaticSnapshot())) return
+    }
     wizardError = ''
     wizardStep = 'preview'
-    void previewInWizard()
+    await previewInWizard()
   }
 
   function wizardBack() {
@@ -583,7 +1072,9 @@
     wizardTesting = true
     wizardError = ''
     try {
-      const result = selectedId && !form.password
+      if (isStaticKind(form.kind) && staticTables.length && !(await prepareStaticSnapshot())) return
+      const useSaved = selectedId && !form.password && !isStaticKind(form.kind)
+      const result = useSaved
         ? await api.testSavedConnector(selectedId)
         : await api.testConnector(wizardRequestBody())
       notice = `Connection OK in ${result.elapsedMs} ms.`
@@ -599,8 +1090,13 @@
     wizardPreviewError = ''
     wizardError = ''
     try {
+      if (isStaticKind(form.kind) && staticTables.length && !(await prepareStaticSnapshot())) {
+        wizardPreview = null
+        return
+      }
       const body = { query: form.query, limit: form.queryLimit, params: currentParams() }
-      wizardPreview = selectedId && !form.password
+      const useSaved = selectedId && !form.password && !isStaticKind(form.kind)
+      wizardPreview = useSaved
         ? await api.previewSavedConnector(selectedId, body)
         : await api.previewConnector({ ...wizardRequestBody(), ...body })
       autoMap(wizardPreview.columns.map((c) => c.name))
@@ -626,12 +1122,18 @@
     wizardSaving = true
     wizardError = ''
     try {
+      if (isFileKind(form.kind) && !form.path) {
+        wizardError = 'Upload a source file first.'
+        return
+      }
+      if (isStaticKind(form.kind) && staticTables.length && !(await prepareStaticSnapshot())) return
       const saved = selectedId
         ? await api.updateConnector(selectedId, wizardRequestBody())
         : await api.createConnector(wizardRequestBody())
       selectedId = saved.id
       wizardReturnId = saved.id
       form.password = ''
+      resetStaticState()
       wizardOpen = false
       wizardStep = 'type'
       await loadConnectors()
@@ -693,7 +1195,7 @@
   onMount(load)
 </script>
 
-<PageHeader title="Connectors" subtitle="Read-only data sources for label batches: databases, files, HTTP/REST APIs and sidecar packs.">
+<PageHeader title="Connectors" subtitle="Read-only data sources for label batches: databases, files (including Access, worksheets and joins), HTTP/REST APIs and sidecar packs.">
   <svelte:fragment slot="actions">
     {#if canManage}<Button onclick={newConnector}>New connector</Button>{/if}
   </svelte:fragment>
@@ -755,7 +1257,7 @@
 
           <div class="connector-summary-grid">
             <div><span class="muted small">Source</span><strong class="mono">{connectorSource(selectedConnector)}</strong></div>
-            <div><span class="muted small">Query / JSON path</span><strong class="mono">{selectedConnector.query || '—'}</strong></div>
+            <div><span class="muted small">{isFileKind(selectedConnector.kind) ? 'Query / table selection' : 'Query / JSON path'}</span><strong class="mono">{isFileKind(selectedConnector.kind) ? tableSelectionText(selectedConnector) : (selectedConnector.query || '—')}</strong></div>
             <div><span class="muted small">Preview limit</span><strong>{selectedConnector.queryLimit}</strong></div>
             <div><span class="muted small">Timeout</span><strong>{selectedConnector.timeoutSeconds}s</strong></div>
             <div><span class="muted small">Last test</span><strong>{formatDate(selectedConnector.lastTestAt)}</strong></div>
@@ -929,7 +1431,11 @@
               </button>
               <button type="button" class="wizard-type" onclick={() => chooseKind('xlsx')}>
                 <Icon name="download" size={18} />
-                <span><strong>Excel workbook</strong><span class="small muted">First or named worksheet</span></span>
+                <span><strong>Excel workbook</strong><span class="small muted">Worksheet selection and table joins</span></span>
+              </button>
+              <button type="button" class="wizard-type" onclick={() => chooseKind('access')}>
+                <Icon name="connectors" size={18} />
+                <span><strong>Microsoft Access</strong><span class="small muted">.mdb / .accdb tables, password-protected files</span></span>
               </button>
             </div>
           </div>
@@ -1023,25 +1529,103 @@
             </div>
           {:else if isFileKind(form.kind)}
             <div class="field">
-              <span>Source file</span>
+              <span>Source file · {kindLabel(form.kind)}</span>
               <div class="row">
                 <input class="input mono" bind:value={form.path} placeholder={sourcePathPlaceholder(form.kind)} />
                 <button class="btn" type="button" onclick={() => fileInput?.click()} disabled={uploadingFile}>{uploadingFile ? 'Uploading…' : 'Upload file'}</button>
+                {#if staticSourceFile || staticSourcePath}
+                  <button class="btn" type="button" onclick={reparseStaticSource} disabled={staticLoading}>Read tables</button>
+                {/if}
               </div>
               {#if form.options.fileName}<p class="small muted">Uploaded: {String(form.options.fileName)}</p>{/if}
             </div>
-            {#if form.kind === 'csv'}
+            {#if form.kind === 'access'}
               <div class="grid-2">
-                <label class="field"><span>Delimiter</span><input class="input" value={optString('delimiter', ',')} oninput={(e) => setOption('delimiter', e.currentTarget.value)} /></label>
-                <label class="checkbox" style="margin-top:22px"><input type="checkbox" checked={optBool('hasHeader', true)} onchange={(e) => setOption('hasHeader', e.currentTarget.checked)} /> First row is header</label>
+                <label class="field"><span>Access database password (optional)</span>
+                  <input class="input" type="password" bind:value={staticPassword} placeholder="Only used in this browser to read tables" />
+                </label>
+                <p class="small muted" style="align-self:end;margin:0 0 9px">The selected table or join is stored as a normalized snapshot so previews, schedules and print jobs need no Access driver on the server.</p>
+              </div>
+            {:else if form.kind === 'csv'}
+              <div class="grid-2">
+                <label class="field"><span>Delimiter</span><input class="input" value={optString('delimiter', ',')} onchange={(e) => onStaticOptionChange('delimiter', e.currentTarget.value)} /></label>
+                <label class="checkbox" style="margin-top:22px"><input type="checkbox" checked={optBool('hasHeader', true)} onchange={(e) => onStaticOptionChange('hasHeader', e.currentTarget.checked)} /> First row is header</label>
               </div>
             {:else if form.kind === 'json'}
-              <label class="field"><span>JSON path to rows (optional)</span><input class="input mono" bind:value={form.query} placeholder="data.items" /></label>
-            {:else if form.kind === 'xlsx'}
-              <div class="grid-2">
-                <label class="field"><span>Worksheet (blank = first)</span><input class="input" value={optString('sheet')} oninput={(e) => setOption('sheet', e.currentTarget.value)} /></label>
-                <label class="checkbox" style="margin-top:22px"><input type="checkbox" checked={optBool('hasHeader', true)} onchange={(e) => setOption('hasHeader', e.currentTarget.checked)} /> First row is header</label>
+              <label class="field"><span>JSON path to rows (optional)</span>
+                <input class="input mono" value={optString('jsonPath')} placeholder="data.items" onchange={(e) => onStaticOptionChange('jsonPath', e.currentTarget.value)} />
+              </label>
+            {/if}
+            {#if staticLoading}
+              <p class="small muted">Reading source tables…</p>
+            {/if}
+            {#if staticError}
+              <div class="error-box">{staticError}</div>
+            {/if}
+            {#if staticTables.length > 0}
+              <div class="static-source-summary">
+                <strong>{staticSourceLabel()}</strong>
+                <span class="small muted">{staticTables.length} table{staticTables.length === 1 ? '' : 's'} · {staticSelectionLabel()} · {staticRowCount()} row{staticRowCount() === 1 ? '' : 's'}</span>
               </div>
+              {#if staticTables.length > 1}
+                <label class="field"><span>{form.kind === 'xlsx' ? 'Worksheet / table' : form.kind === 'access' ? 'Access table' : 'Table'}</span>
+                  <select class="select" value={staticSelection} onchange={(e) => selectStaticSelection(e.currentTarget.value)}>
+                    {#each staticTables as table, index (table.name)}
+                      <option value={String(index)}>{table.name} ({table.rows.length})</option>
+                    {/each}
+                    <option value="all">All tables ({staticTables.reduce((sum, table) => sum + table.rows.length, 0)})</option>
+                    <option value="join">Join tables…</option>
+                  </select>
+                </label>
+                {#if staticSelection === 'join'}
+                  <div class="static-join-panel">
+                    <label class="field"><span>Base table</span>
+                      <select class="select" value={staticJoinDraft.baseTable} onchange={(e) => setStaticJoinBase(e.currentTarget.value)}>
+                        {#each staticTables as table (table.name)}
+                          <option value={table.name}>{table.name} ({table.rows.length})</option>
+                        {/each}
+                      </select>
+                    </label>
+                    {#each staticJoinDraft.joins as join, index (`join-${index}-${staticJoinDraft.baseTable}-${join.table}`)}
+                      <div class="static-join-row">
+                        <label class="field"><span>Join table</span>
+                          <select class="select" value={join.table} onchange={(e) => updateStaticJoinRow(index, { table: e.currentTarget.value })}>
+                            {#each staticTables as table (table.name)}
+                              {#if table.name !== staticJoinDraft.baseTable && (table.name === join.table || !staticJoinDraft.joins.some((other, otherIndex) => otherIndex !== index && other.table === table.name))}
+                                <option value={table.name}>{table.name}</option>
+                              {/if}
+                            {/each}
+                          </select>
+                        </label>
+                        <label class="field"><span>Base column</span>
+                          <select class="select" value={join.leftColumn} onchange={(e) => updateStaticJoinRow(index, { leftColumn: e.currentTarget.value })}>
+                            <option value="">Choose…</option>
+                            {#each staticTableColumnsFor(staticJoinDraft.baseTable) as column}<option value={column}>{column}</option>{/each}
+                          </select>
+                        </label>
+                        <span class="static-join-equals">=</span>
+                        <label class="field"><span>Joined column</span>
+                          <select class="select" value={join.rightColumn} onchange={(e) => updateStaticJoinRow(index, { rightColumn: e.currentTarget.value })}>
+                            <option value="">Choose…</option>
+                            {#each staticTableColumnsFor(join.table) as column}<option value={column}>{column}</option>{/each}
+                          </select>
+                        </label>
+                        <button class="mini-action" type="button" title="Remove join" onclick={() => removeStaticJoinRow(index)}>×</button>
+                      </div>
+                    {/each}
+                    <div class="row" style="flex-wrap:wrap;align-items:center">
+                      <button class="btn small" type="button" onclick={addStaticJoinRow} disabled={staticJoinDraft.joins.length + 1 >= staticTables.length}>+ Add join</button>
+                      <button class="btn small" type="button" onclick={useSingleStaticTable}>Use single table</button>
+                      <span class="small muted">Left join keeps every base row; duplicate column names get the joined table prefix.</span>
+                    </div>
+                    {#if staticJoinValidationMessage()}
+                      <div class="error-box">{staticJoinValidationMessage()}</div>
+                    {/if}
+                  </div>
+                {/if}
+              {/if}
+            {:else if !staticLoading && !staticError}
+              <p class="small muted">Upload a {kindLabel(form.kind)} file to choose tables/worksheets or join tables. Legacy server paths can still be saved unchanged.</p>
             {/if}
             <div class="grid-2">
               <label class="field"><span>Preview limit</span><input class="input" type="number" min="1" max="500" bind:value={form.queryLimit} /></label>
@@ -1121,7 +1705,7 @@
               <label class="field"><span>Timeout (seconds)</span><input class="input" type="number" min="1" max="60" bind:value={form.timeoutSeconds} /></label>
             </div>
           {/if}
-          <input bind:this={fileInput} type="file" accept=".csv,.json,.xlsx,.db,.sqlite,.sqlite3" hidden onchange={uploadConnectorSource} />
+          <input bind:this={fileInput} type="file" accept=".csv,.tsv,.json,.xlsx,.xls,.mdb,.accdb,.db,.sqlite,.sqlite3" hidden onchange={uploadConnectorSource} />
         {:else}
           <div class="row" style="margin-bottom:10px">
             {#if canTest}
@@ -1205,7 +1789,7 @@
   .mapping-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
   .mapping-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid #e0e0e0; border-radius: 0; background: #fff; min-width: 0; }
   .mapping-card.unmapped { border-color: #fda4af; background: #fff7f6; }
-  .mapping-token { font-size: 11.5px; font-weight: 700; color: #0f766e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mapping-token { font-size: 11.5px; font-weight: 700; color: var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .browse-panel { padding: 10px; max-height: 320px; overflow: auto; }
   .browse-row {
     width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 12px;
@@ -1218,6 +1802,10 @@
     border-radius: 8px; padding: 10px; font-size: 13px;
   }
   .danger-text { color: var(--danger); }
+  .static-source-summary { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid #dbe3ec; border-radius: 6px; background: #f7f9fc; font-size: 12px; }
+  .static-join-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #dbe3ec; border-radius: 8px; background: #f7f9fc; }
+  .static-join-row { display: grid; grid-template-columns: minmax(140px,1fr) minmax(130px,1fr) auto minmax(130px,1fr) auto; gap: 8px; align-items: end; }
+  .static-join-equals { padding-bottom: 9px; color: #64748b; font-weight: 700; }
   @media (max-width: 1200px) {
     .connector-conn-grid { grid-template-columns: 1fr 1fr 1fr; }
   }
@@ -1242,7 +1830,7 @@
     display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 11px 12px;
     border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; color: inherit;
   }
-  .wizard-type:hover { border-color: color-mix(in srgb, var(--brand) 40%, #fff); background: #f0fdfa; }
+  .wizard-type:hover { border-color: color-mix(in srgb, var(--brand) 40%, #fff); background: color-mix(in srgb, var(--brand) 6%, #fff); }
   .wizard-type span { display: flex; flex-direction: column; gap: 2px; }
   .wizard-kind-line { display: flex; gap: 8px; align-items: center; padding: 2px 0 4px; }
   .connector-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
@@ -1250,6 +1838,7 @@
   .connector-summary-grid strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .wizard-foot { align-items: center; }
   @media (max-width: 760px) {
-    .wizard-type-grid, .connector-summary-grid { grid-template-columns: 1fr; }
+    .wizard-type-grid, .connector-summary-grid, .static-join-row { grid-template-columns: 1fr; }
+    .static-join-equals { padding-bottom: 0; }
   }
 </style>

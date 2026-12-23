@@ -5,7 +5,7 @@
     "type": "git",
     "url": "https://github.com/withcoresystem/SLD-Network.git"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,6 +29,10 @@
     "carbon-components-svelte": "^0.114.11",
     "carbon-icons-svelte": "^13.18.2",
     "konva": "^10.13.0",
-    "quill": "^2.0.3"
+    "quill": "^2.0.3",
+    "buffer": "^6.0.3",
+    "mdb-reader": "^4.0.0",
+    "process": "^0.11.10",
+    "xlsx": "^0.18.5"
   }
 }

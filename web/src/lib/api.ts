@@ -244,10 +244,42 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ content, data: data ?? {}, index }),
     }),
-  exportMedia: (id: string, content: unknown, data: Record<string, unknown> | null, format: string, index = 0, dpi = 0) =>
+  exportMedia: (
+    id: string,
+    content: unknown,
+    data: Record<string, unknown> | null,
+    format: string,
+    index = 0,
+    dpi = 0,
+    options: {
+      rows?: Record<string, unknown>[]
+      pages?: number[]
+      order?: 'record' | 'page'
+      baseName?: string
+      filenameSuffix?: string
+      page?: number
+    } = {},
+  ) =>
     requestBlob(`/api/v1/templates/${id}/export-media`, {
       method: 'POST',
-      body: JSON.stringify({ content, data: data ?? {}, index, dpi, format }),
+      body: JSON.stringify({
+        content,
+        data: data ?? {},
+        index,
+        dpi,
+        format,
+        ...(options.rows ? { rows: options.rows } : {}),
+        ...(options.pages ? { pages: options.pages } : {}),
+        ...(options.order ? { order: options.order } : {}),
+        ...(options.baseName ? { baseName: options.baseName } : {}),
+        ...(options.filenameSuffix ? { filenameSuffix: options.filenameSuffix } : {}),
+        ...(options.page !== undefined ? { page: options.page } : {}),
+      }),
+    }),
+  formatData: (rows: Record<string, unknown>[], formats: Record<string, unknown>) =>
+    request<{ rows: Record<string, unknown>[] }>('/api/v1/format-data', {
+      method: 'POST',
+      body: JSON.stringify({ rows, formats }),
     }),
   publishDraft: (id: string, changelog = '') =>
     request<TemplateVersion>(`/api/v1/templates/${id}/publish`, {
@@ -321,6 +353,11 @@ export const api = {
     return request<{ assetId: string; name: string; path: string; mime: string; bytes: number }>(
       '/api/v1/connectors/files', { method: 'POST', body: form },
     )
+  },
+  downloadConnectorFile: async (assetId: string) => {
+    const id = assetId.replace(/^asset:/, '')
+    const result = await requestBlob(`/api/v1/connectors/files/${encodeURIComponent(id)}`)
+    return result.blob
   },
   getConnector: (id: string) => request<Connector>(`/api/v1/connectors/${id}`),
   createConnector: (body: Record<string, unknown>) =>

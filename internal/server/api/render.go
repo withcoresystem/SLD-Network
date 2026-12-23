@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strconv"
@@ -63,44 +64,74 @@ func assetIDFromURL(src string) (string, bool) {
 	return "", false
 }
 
-// documentToLabel converts stored template JSON into the shared label model and
-// inlines asset URLs as data URLs so the render package stays filesystem-pure.
-func (s *Server) documentToLabel(ctx context.Context, raw json.RawMessage) (*label.Template, error) {
+// documentPages converts stored template JSON (schemaVersion 2 or 3/pages[])
+// into shared label models, one per page, and inlines asset URLs as data URLs
+// so the render package stays filesystem-pure.
+func (s *Server) documentPages(ctx context.Context, raw json.RawMessage) ([]label.ResolvedPage, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, errors.New("template content is empty")
 	}
-	var tpl label.Template
-	if err := json.Unmarshal(raw, &tpl); err != nil {
-		return nil, err
-	}
-	if tpl.Size.WidthMM <= 0 || tpl.Size.HeightMM <= 0 {
-		return nil, errors.New("template size must be positive")
-	}
-	for i := range tpl.Elements {
-		src := strings.TrimSpace(tpl.Elements[i].Src)
-		id, ok := assetIDFromURL(src)
-		if !ok {
-			continue
-		}
-		asset, err := s.store.GetAsset(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		data, err := os.ReadFile(s.store.AssetFilePath(asset))
-		if err != nil {
-			return nil, err
-		}
-		tpl.Elements[i].Src = "data:" + asset.MIME + ";base64," + base64.StdEncoding.EncodeToString(data)
-	}
-	return &tpl, nil
-}
-
-func (s *Server) canonicalRender(ctx context.Context, raw json.RawMessage, dpi int) (*render.Result, error) {
-	tpl, err := s.documentToLabel(ctx, raw)
+	_, pages, err := label.ResolveDocumentJSON(raw)
 	if err != nil {
 		return nil, err
 	}
-	return render.RenderPNG(tpl, render.Options{DPI: dpi})
+	for _, page := range pages {
+		if page.Template == nil {
+			continue
+		}
+		for i := range page.Template.Elements {
+			if err := s.inlineTemplateAsset(ctx, &page.Template.Elements[i]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return pages, nil
+}
+
+func (s *Server) inlineTemplateAsset(ctx context.Context, el *label.Element) error {
+	if el == nil {
+		return nil
+	}
+	src := strings.TrimSpace(el.Src)
+	id, ok := assetIDFromURL(src)
+	if !ok {
+		return nil
+	}
+	asset, err := s.store.GetAsset(ctx, id)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(s.store.AssetFilePath(asset))
+	if err != nil {
+		return err
+	}
+	el.Src = "data:" + asset.MIME + ";base64," + base64.StdEncoding.EncodeToString(data)
+	return nil
+}
+
+// documentToLabel converts the first page of a stored template into the
+// shared label model (used by endpoints that only preview/publish page 1).
+func (s *Server) documentToLabel(ctx context.Context, raw json.RawMessage) (*label.Template, error) {
+	pages, err := s.documentPages(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	return pages[0].Template, nil
+}
+
+func (s *Server) canonicalRenderPage(ctx context.Context, raw json.RawMessage, dpi, pageIndex int) (*render.Result, error) {
+	pages, err := s.documentPages(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	if pageIndex < 0 || pageIndex >= len(pages) {
+		return nil, fmt.Errorf("page %d is out of range", pageIndex+1)
+	}
+	return render.RenderPNG(pages[pageIndex].Template, render.Options{DPI: dpi})
+}
+
+func (s *Server) canonicalRender(ctx context.Context, raw json.RawMessage, dpi int) (*render.Result, error) {
+	return s.canonicalRenderPage(ctx, raw, dpi, 0)
 }
 
 func previewDPI(r *http.Request) int {
@@ -148,9 +179,19 @@ func (s *Server) handleRenderTemplatePreview(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	result, err := s.canonicalRender(r.Context(), raw, previewDPI(r))
+	pageIndex := 0
+	if value := r.URL.Query().Get("page"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 0 {
+			writeError(w, http.StatusBadRequest, "template.page_invalid", "Invalid page index")
+			return
+		}
+		pageIndex = parsed
+	}
+
+	result, err := s.canonicalRenderPage(r.Context(), raw, previewDPI(r), pageIndex)
 	if err != nil {
-		s.logger.Warn("canonical render failed", "template", id, "error", err)
+		s.logger.Warn("canonical render failed", "template", id, "page", pageIndex, "error", err)
 		writeError(w, http.StatusUnprocessableEntity, "template.render_failed", err.Error())
 		return
 	}

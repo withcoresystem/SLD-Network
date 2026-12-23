@@ -665,7 +665,7 @@
   </div>
   {#if wizard.backupProtocol === 'nfs' || wizard.backupProtocol === 'smb'}
     <div class="field-grid two">
-      <TextInput labelText="Server (IP or DNS)" size="sm" bind:value={wizard.backupServer} placeholder="192.168.1.10" />
+      <TextInput labelText="Server (IP or DNS)" size="sm" bind:value={wizard.backupServer} placeholder="192.168.1.60" />
       <TextInput
         labelText={wizard.backupProtocol === 'nfs' ? 'NFS export path' : 'SMB share name'}
         size="sm"
@@ -703,7 +703,7 @@
     {/if}
     {#if wizard.backupSecurity.startsWith('krb5')}
       <div class="field-grid two">
-        <TextInput labelText="Kerberos principal" size="sm" bind:value={wizard.backupKerberosPrincipal} placeholder="backup@example.com" />
+        <TextInput labelText="Kerberos principal" size="sm" bind:value={wizard.backupKerberosPrincipal} placeholder="sldbackup@CORESYSTEM.INT" />
         <TextInput labelText="Keytab path (preferred)" size="sm" bind:value={wizard.backupKerberosKeytab} placeholder="/etc/sld-network/backup.keytab" />
       </div>
       <div class="field-grid two">

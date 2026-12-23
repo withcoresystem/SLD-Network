@@ -8,6 +8,10 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --brand: #0f62fe;
+  --brand-hover: #0050e6;
+  --brand-rgb: 15, 98, 254;
+  --brand-soft: rgba(15, 98, 254, 0.1);
+  --brand-soft-strong: rgba(15, 98, 254, 0.16);
   --brand-2: #78a9ff;
   --ink: #161616;
   --muted: #525252;
@@ -26,6 +30,8 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; background: var(--cds-background, #f4f4f4); }
+/* Prevent Carbon Content margin-top from collapsing through #app and creating phantom page scroll. */
+#app { display: flow-root; }
 body {
   margin: 0;
   min-width: 320px;
@@ -563,13 +569,21 @@ h3 { font-size: 0.875rem; font-weight: 600; line-height: 1.28572; margin-bottom:
   overflow: hidden;
   white-space: nowrap;
 }
-.bx--side-nav--rail:not(:hover):not(.bx--side-nav--expanded) .side-nav-rail-label {
+.bx--side-nav--rail:not(.bx--side-nav--expanded) .side-nav-rail-label {
   display: none;
 }
-.bx--side-nav--rail:not(:hover):not(.bx--side-nav--expanded) .side-nav-rail-toggle {
+.bx--side-nav--rail:not(.bx--side-nav--expanded) .side-nav-rail-toggle {
   justify-content: center;
   gap: 0;
   padding: 0;
+}
+
+/* Collapsed rail stays icon-only: hover/focus must not auto-expand the sidebar.
+   The user explicitly clicks the footer expand toggle to widen it. */
+.bx--side-nav.bx--side-nav--rail:not(.bx--side-nav--fixed):hover,
+.bx--side-nav.bx--side-nav--rail:not(.bx--side-nav--fixed):focus-within {
+  width: 3rem !important;
+  transition-delay: 0s !important;
 }
 @media (max-width: 1055px) {
   .side-nav-footer { display: none; }

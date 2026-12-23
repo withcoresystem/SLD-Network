@@ -3,11 +3,11 @@ package auth
 import "testing"
 
 func TestPasswordHashVerify(t *testing.T) {
-	hash, err := HashPassword("TestPassword123!")
+	hash, err := HashPassword("Admin!234567")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !VerifyPassword(hash, "TestPassword123!") {
+	if !VerifyPassword(hash, "Admin!234567") {
 		t.Fatal("valid password rejected")
 	}
 	if VerifyPassword(hash, "wrong-password") {

@@ -320,7 +320,7 @@
       <p class="small muted">Reusable data-to-label recipes. A profile picks a connector, query, template and printer; schedules and operators can reuse it without touching the query.</p>
     </div>
     {#if canManage}
-      <Button onclick={openNew} disabled={!connectors.length || !templates.length || !enabledPrinters.length}>New profile</Button>
+      <Button onclick={openNew}>New profile</Button>
     {/if}
   </div>
 
@@ -392,6 +392,16 @@
       </header>
       <div class="modal-body">
         {#if formError}<div class="error-box" style="margin-bottom:12px">{formError}</div>{/if}
+        {#if !connectors.length || !templates.length || !enabledPrinters.length}
+          <div class="warn-box" role="status">
+            A print profile needs one connector, one published template and one enabled printer before it can be saved.
+            <ul>
+              {#if !connectors.length}<li>Create a connector in <strong>Connectors</strong>.</li>{/if}
+              {#if !templates.length}<li>Publish a template in <strong>Templates</strong>.</li>{/if}
+              {#if !enabledPrinters.length}<li>Add or enable a printer in <strong>Print → Printers</strong>.</li>{/if}
+            </ul>
+          </div>
+        {/if}
 
         <div class="grid-2">
           <label class="field"><span>Name</span><input class="input" bind:value={form.name} required placeholder="Lots by SKU" /></label>
@@ -572,13 +582,10 @@
         </div>
 
         <label class="checkbox"><input type="checkbox" bind:checked={form.enabled} /> Enabled</label>
-        {#if !connectors.length || !templates.length || !enabledPrinters.length}
-          <p class="small danger-text">Need at least one connector, one published template and one enabled printer.</p>
-        {/if}
       </div>
       <footer class="modal-foot">
         <button type="button" class="btn" onclick={() => (editorOpen = false)}>Cancel</button>
-        <button class="btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+        <button class="btn primary" type="submit" disabled={saving || !connectors.length || !templates.length || !enabledPrinters.length}>{saving ? 'Saving…' : 'Save profile'}</button>
       </footer>
     </form>
   </div>

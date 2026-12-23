@@ -10,7 +10,7 @@ import (
 type Profile struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
-	Protocol string  `json:"protocol"` // zpl | tspl
+	Protocol string  `json:"protocol"` // zpl | tspl | sbpl | dpl | ipl
 	Mode     string  `json:"mode"`     // native | raster
 	Address  string  `json:"address"`  // host:port
 	DPI      int     `json:"dpi"`
@@ -161,7 +161,9 @@ func normalizeAddress(address string) string {
 }
 
 func validate(profile Profile, copies int) error {
-	if profile.Protocol != "zpl" && profile.Protocol != "tspl" {
+	switch profile.Protocol {
+	case "zpl", "tspl", "sbpl", "dpl", "ipl":
+	default:
 		return fmt.Errorf("unsupported protocol %q", profile.Protocol)
 	}
 	if profile.Mode != "" && profile.Mode != "native" && profile.Mode != "raster" {

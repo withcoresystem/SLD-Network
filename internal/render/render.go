@@ -31,7 +31,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-//go:embed assets/fonts/NotoSans-Regular.ttf assets/fonts/NotoSans-Bold.ttf assets/fonts/NotoSans-Italic.ttf assets/fonts/NotoSans-BoldItalic.ttf assets/fonts/NotoSansKR-Regular.otf assets/fonts/NotoSansKR-Bold.otf
+//go:embed assets/fonts/NotoSans-Regular.ttf assets/fonts/NotoSans-Bold.ttf assets/fonts/NotoSans-Italic.ttf assets/fonts/NotoSans-BoldItalic.ttf assets/fonts/NotoSansKR-Regular.otf assets/fonts/NotoSansKR-Bold.otf assets/fonts/LiberationSans-Regular.ttf assets/fonts/LiberationSans-Bold.ttf assets/fonts/LiberationSans-Italic.ttf assets/fonts/LiberationSans-BoldItalic.ttf assets/fonts/OpenMonoNerd-Regular.ttf assets/fonts/OpenMonoNerd-Bold.ttf assets/fonts/OpenMonoNerd-Italic.ttf assets/fonts/OpenMonoNerd-BoldItalic.ttf
 var fontFS embed.FS
 
 // Options controls rendering.
@@ -50,14 +50,22 @@ type Result struct {
 }
 
 var (
-	fontOnce      sync.Once
-	regularTTF    *opentype.Font
-	boldTTF       *opentype.Font
-	italicTTF     *opentype.Font
-	boldItalicTTF *opentype.Font
-	cjkRegularTTF *opentype.Font
-	cjkBoldTTF    *opentype.Font
-	fontErr       error
+	fontOnce                sync.Once
+	regularTTF              *opentype.Font
+	boldTTF                 *opentype.Font
+	italicTTF               *opentype.Font
+	boldItalicTTF           *opentype.Font
+	cjkRegularTTF           *opentype.Font
+	cjkBoldTTF              *opentype.Font
+	liberationRegularTTF    *opentype.Font
+	liberationBoldTTF       *opentype.Font
+	liberationItalicTTF     *opentype.Font
+	liberationBoldItalicTTF *opentype.Font
+	openMonoRegularTTF      *opentype.Font
+	openMonoBoldTTF         *opentype.Font
+	openMonoItalicTTF       *opentype.Font
+	openMonoBoldItalicTTF   *opentype.Font
+	fontErr                 error
 
 	faceMu    sync.Mutex
 	faceCache = map[string]font.Face{}
@@ -89,6 +97,38 @@ func loadFonts() error {
 			return
 		}
 		cjkBoldTTF, fontErr = parseFont("assets/fonts/NotoSansKR-Bold.otf")
+		if fontErr != nil {
+			return
+		}
+		liberationRegularTTF, fontErr = parseFont("assets/fonts/LiberationSans-Regular.ttf")
+		if fontErr != nil {
+			return
+		}
+		liberationBoldTTF, fontErr = parseFont("assets/fonts/LiberationSans-Bold.ttf")
+		if fontErr != nil {
+			return
+		}
+		liberationItalicTTF, fontErr = parseFont("assets/fonts/LiberationSans-Italic.ttf")
+		if fontErr != nil {
+			return
+		}
+		liberationBoldItalicTTF, fontErr = parseFont("assets/fonts/LiberationSans-BoldItalic.ttf")
+		if fontErr != nil {
+			return
+		}
+		openMonoRegularTTF, fontErr = parseFont("assets/fonts/OpenMonoNerd-Regular.ttf")
+		if fontErr != nil {
+			return
+		}
+		openMonoBoldTTF, fontErr = parseFont("assets/fonts/OpenMonoNerd-Bold.ttf")
+		if fontErr != nil {
+			return
+		}
+		openMonoItalicTTF, fontErr = parseFont("assets/fonts/OpenMonoNerd-Italic.ttf")
+		if fontErr != nil {
+			return
+		}
+		openMonoBoldItalicTTF, fontErr = parseFont("assets/fonts/OpenMonoNerd-BoldItalic.ttf")
 	})
 	return fontErr
 }
@@ -101,11 +141,42 @@ func parseFont(path string) (*opentype.Font, error) {
 	return opentype.Parse(data)
 }
 
+func bundledFont(family string, bold, italic bool) (*opentype.Font, bool) {
+	selectStyle := func(reg, b, it, bi *opentype.Font) *opentype.Font {
+		switch {
+		case bold && italic && bi != nil:
+			return bi
+		case bold && b != nil:
+			return b
+		case italic && it != nil:
+			return it
+		default:
+			return reg
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(family)) {
+	case "liberation sans", "arial":
+		return selectStyle(liberationRegularTTF, liberationBoldTTF, liberationItalicTTF, liberationBoldItalicTTF), true
+	case "openmono nerd":
+		return selectStyle(openMonoRegularTTF, openMonoBoldTTF, openMonoItalicTTF, openMonoBoldItalicTTF), true
+	case "noto sans", "inter", "":
+		return selectStyle(regularTTF, boldTTF, italicTTF, boldItalicTTF), true
+	}
+	return nil, false
+}
+
 func fontFace(family string, bold, italic bool, sizePx float64) (font.Face, error) {
 	family = strings.TrimSpace(family)
+	if err := loadFonts(); err != nil {
+		return nil, err
+	}
 	var fnt *opentype.Font
 	cacheKey := fmt.Sprintf("%t:%t:%.1f", bold, italic, sizePx)
-	if family != "" && !strings.EqualFold(family, "Noto Sans") {
+	if f, ok := bundledFont(family, bold, italic); ok {
+		fnt = f
+		cacheKey = fmt.Sprintf("emb:%s:%t:%t:%.1f", strings.ToLower(family), bold, italic, sizePx)
+	}
+	if fnt == nil && family != "" && !strings.EqualFold(family, "Noto Sans") {
 		if path := systemFontFile(family, bold, italic); path != "" {
 			if parsed, err := loadSystemFont(path); err == nil {
 				fnt = parsed
@@ -114,9 +185,6 @@ func fontFace(family string, bold, italic bool, sizePx float64) (font.Face, erro
 		}
 	}
 	if fnt == nil {
-		if err := loadFonts(); err != nil {
-			return nil, err
-		}
 		if strings.EqualFold(family, "Noto Sans KR") {
 			if bold && cjkBoldTTF != nil {
 				fnt = cjkBoldTTF
@@ -125,17 +193,18 @@ func fontFace(family string, bold, italic bool, sizePx float64) (font.Face, erro
 			}
 			cacheKey = fmt.Sprintf("cjk:%t:%.1f", bold, sizePx)
 		} else {
-			switch {
-			case bold && italic:
+			fnt = regularTTF
+			if bold && italic {
 				fnt = boldItalicTTF
-			case bold:
+			} else if bold {
 				fnt = boldTTF
-			case italic:
+			} else if italic {
 				fnt = italicTTF
-			default:
-				fnt = regularTTF
 			}
 		}
+	}
+	if fnt == nil {
+		return nil, fmt.Errorf("font %q is not available", family)
 	}
 	faceMu.Lock()
 	defer faceMu.Unlock()
@@ -478,14 +547,13 @@ func drawBarcode(dc *gg.Context, el label.Element, x, y, w, h, pxPerMM float64) 
 	}
 
 	var tw, th int
-	switch strings.ToLower(el.Barcode.Symbology) {
-	case "qr", "datamatrix", "aztec", "pdf417":
+	if isMatrixSymbology(el.Barcode.Symbology) {
 		scale := math.Min(availW/imgW, availH/imgH)
 		tw = int(math.Max(1, math.Round(imgW*scale)))
 		th = int(math.Max(1, math.Round(imgH*scale)))
-	default:
-		// 1D symbologies are one dot tall at the source. Stretch them to
-		// the full available height so bars are solid, not a dashed line.
+	} else {
+		// 1D, stacked and postal symbols keep their relative vertical
+		// module heights when stretched to the element box.
 		tw = int(math.Max(1, math.Round(availW)))
 		th = int(math.Max(1, math.Round(availH)))
 	}
@@ -526,7 +594,7 @@ func drawGuardBars(dc *gg.Context, el label.Element, x, y, w, availH, pxPerMM fl
 	sym := strings.ToLower(el.Barcode.Symbology)
 	var total, start, middle, end int
 	switch sym {
-	case "ean13", "upca":
+	case "ean13", "upca", "bookland":
 		total, start, middle, end = 95, 3, 5, 3
 	case "ean8":
 		total, start, middle, end = 67, 3, 5, 3
@@ -611,6 +679,13 @@ func EncodeBarcode(b *label.Barcode) (barcode.Barcode, error) {
 	case "aztec":
 		return aztec.Encode([]byte(data), 33, 0)
 	default:
+		bc, err := encodeSATOExtra(b)
+		if err != nil {
+			return nil, err
+		}
+		if bc != nil {
+			return bc, nil
+		}
 		return nil, fmt.Errorf("unsupported symbology %q", b.Symbology)
 	}
 }

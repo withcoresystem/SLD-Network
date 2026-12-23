@@ -96,6 +96,12 @@ corenet_tcp_connect_ssh_port(sld_network_t)
 corenet_tcp_connect_smbd_port(sld_network_t)
 corenet_tcp_connect_nfs_port(sld_network_t)
 
+# Direct network label printers: raw TCP 9100 (hplip_port_t on RHEL),
+# LPD 515 and IPP 631.
+corenet_tcp_connect_hplip_port(sld_network_t)
+corenet_tcp_connect_printer_port(sld_network_t)
+corenet_tcp_connect_ipp_port(sld_network_t)
+
 # DNS and non-standard external ports.
 corenet_tcp_connect_dns_port(sld_network_t)
 corenet_udp_sendrecv_dns_port(sld_network_t)

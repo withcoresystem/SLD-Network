@@ -25,13 +25,13 @@ agent-windows:
 	GOOS=windows GOARCH=amd64 go build -trimpath -o bin/sld-agent.exe ./cmd/sld-agent
 
 package-windows: agent-windows
-	VERSION=1.0.0 ./packaging/windows/build.sh
+	VERSION=1.1.0 ./packaging/windows/build.sh
 
 package-rpm: agent
-	VERSION=1.0.0 ./packaging/rpm/build.sh
+	VERSION=1.1.0 ./packaging/rpm/build.sh
 
 package-server: web
-	VERSION=1.0.0 ./packaging/server/build.sh
+	VERSION=1.1.0 ./packaging/server/build.sh
 
 checksums:
 	./packaging/checksums.sh

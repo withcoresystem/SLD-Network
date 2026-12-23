@@ -57,10 +57,19 @@
     <path d="m15 18-6-6 6-6" />
   {:else if name === 'chevronRight'}
     <path d="m9 18 6-6-6-6" />
+  {:else if name === 'panelLeft'}
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  {:else if name === 'panelRight'}
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
   {:else if name === 'fullscreen'}
     <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
   {:else if name === 'fullscreenExit'}
     <path d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M8 21v-3a2 2 0 0 0-2-2H3M16 21v-3a2 2 0 0 1 2-2h3" />
+  {:else if name === 'info'}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
   {:else if name === 'help'}
     <circle cx="12" cy="12" r="9" />
     <path d="M9.1 9a3 3 0 1 1 5 2.2c-1 .7-2.1 1.2-2.1 2.8M12 17h.01" />
@@ -133,6 +142,16 @@
     <circle cx="12" cy="12" r="8" />
   {:else if name === 'line'}
     <path d="M4 19 20 5" />
+  {:else if name === 'sliders'}
+    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+    <circle cx="15" cy="6" r="2" />
+    <circle cx="9" cy="12" r="2" />
+    <circle cx="17" cy="18" r="2" />
+  {:else if name === 'icons'}
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <circle cx="17.5" cy="6.5" r="3.5" />
+    <path d="M6.5 14 10 20H3l3.5-6Z" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
   {:else if name === 'barcode'}
     <path d="M4 5v14M7 5v14M10 5v14M14 5v14M17 5v14M20 5v14" />
   {:else if name === 'qr'}
@@ -177,6 +196,31 @@
   {:else if name === 'settings'}
     <circle cx="12" cy="12" r="3" />
     <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-4v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.1v4H21a1.7 1.7 0 0 0-1.6 1Z" />
+  {:else if name === 'filePlus'}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6M12 12v6M9 15h6" />
+  {:else if name === 'folderOpen'}
+    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1H3Z" />
+    <path d="m3 10 2 10h14l2-10Z" />
+  {:else if name === 'save'}
+    <path d="M4 4h12l4 4v12H4Z" />
+    <path d="M8 4v6h8V4M8 20v-6h8v6" />
+  {:else if name === 'saveAs'}
+    <path d="M4 4h10l4 4v8H4Z" />
+    <path d="M8 4v6h6V4M8 16v-4h6v4M18 16h5M20.5 13.5v5" />
+  {:else if name === 'agent'}
+    <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0ZM12 16v5" />
+  {:else if name === 'copy'}
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  {:else if name === 'cut'}
+    <circle cx="6" cy="6" r="2.5" />
+    <circle cx="6" cy="18" r="2.5" />
+    <path d="m8 8 12 12M20 4 8 16" />
+  {:else if name === 'paste'}
+    <path d="M9 4h6v3H9z" />
+    <path d="M8 6H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3" />
+    <path d="M9 13h6M9 17h6" />
   {:else}
     <circle cx="12" cy="12" r="8" />
   {/if}

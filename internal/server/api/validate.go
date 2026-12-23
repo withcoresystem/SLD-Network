@@ -40,17 +40,29 @@ func (s *Server) handleValidateTemplate(w http.ResponseWriter, r *http.Request) 
 		}
 		raw = d.Content
 	}
-	var tpl label.Template
-	if err := json.Unmarshal(raw, &tpl); err != nil {
-		writeError(w, http.StatusBadRequest, "template.invalid_json", "Template content is not valid JSON")
+	var pages []label.ResolvedPage
+	parsed, resolved, err := label.ResolveDocumentJSON(raw)
+	_ = parsed
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "template.invalid_json", err.Error())
 		return
 	}
+	pages = resolved
 	if req.Index < 0 {
 		req.Index = 0
 	}
-	issues := validate.Template(&tpl, resolveValidationCode(&tpl, req.Data, req.Index), req.Index)
-	if issues == nil {
-		issues = []validate.Issue{}
+	issues := []validate.Issue{}
+	multi := len(pages) > 1
+	for _, page := range pages {
+		tpl := page.Template
+		pageIssues := validate.Template(tpl, resolveValidationCode(tpl, req.Data, req.Index), req.Index)
+		for _, issue := range pageIssues {
+			if multi {
+				issue.PageIndex = page.Index
+				issue.PageName = page.Name
+			}
+			issues = append(issues, issue)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"issues": issues})
 }

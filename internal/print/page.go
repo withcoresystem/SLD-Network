@@ -35,10 +35,22 @@ func renderPageJob(t *label.Template, profile Profile, copies int, data []map[st
 		payload = hexString(bits)
 	}
 
-	if profile.Protocol == "tspl" {
+	switch profile.Protocol {
+	case "tspl":
 		return encodeTSPLPage(page.MediaWidthMM, page.MediaHeightMM, bpr, h, payload, profile, copies), page, nil
+	case "sbpl":
+		return encodeSBPLPage(page.MediaWidthMM, page.MediaHeightMM, w, h, bpr, bits, profile, copies), page, nil
+	case "dpl":
+		return encodeDPLPage(page.MediaWidthMM, page.MediaHeightMM, w, h, bpr, bits, profile, copies), page, nil
+	case "ipl":
+		out, err := encodeIPLPage(page.MediaWidthMM, page.MediaHeightMM, w, h, bpr, bits, profile, copies)
+		if err != nil {
+			return nil, nil, err
+		}
+		return out, page, nil
+	default:
+		return encodeZPL(w, h, bpr, payload, profile, copies), page, nil
 	}
-	return encodeZPL(w, h, bpr, payload, profile, copies), page, nil
 }
 
 func encodeTSPLPage(widthMM, heightMM float64, bpr, h int, payload string, profile Profile, copies int) []byte {
